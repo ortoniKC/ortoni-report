@@ -1,36 +1,10 @@
 import path from "path";
-import * as fs from "fs";
 
 export function normalizeFilePath(filePath: string): string {
   // Normalize the path to handle different separators
   const normalizedPath = path.normalize(filePath);
   // Get the base name of the file (removes any leading directories)
   return path.basename(normalizedPath);
-}
-export function formatDate(date: Date) {
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = date.toLocaleString("default", { month: "short" });
-  const year = date.getFullYear();
-  const time = date.toLocaleTimeString();
-  return `${day}-${month}-${year} ${time}`;
-}
-export function safeStringify(obj: any, indent = 2) {
-  const cache = new Set();
-  const json = JSON.stringify(
-    obj,
-    (key, value) => {
-      if (typeof value === "object" && value !== null) {
-        if (cache.has(value)) {
-          return;
-        }
-        cache.add(value);
-      }
-      return value;
-    },
-    indent
-  );
-  cache.clear();
-  return json;
 }
 export function ensureHtmlExtension(filename: string) {
   const ext = path.extname(filename);
@@ -54,9 +28,6 @@ export function escapeHtml(unsafe: string): string {
     return escapeMap[match] || match;
   });
 }
-export function formatDateUTC(date: Date): string {
-  return date.toISOString();
-}
 export function formatDateLocal(dateInput: Date | string | undefined | null): string {
   if (!dateInput) return "N/A";
   try {
@@ -76,14 +47,6 @@ export function formatDateLocal(dateInput: Date | string | undefined | null): st
   } catch (e) {
     return "N/A";
   }
-}
-
-export function formatDateNoTimezone(isoString: string): string {
-  const date = new Date(isoString);
-  return date.toLocaleString("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
 }
 
 type SuiteAndTitle = {

@@ -20,7 +20,6 @@ import { TraceMode } from "playwright/types/test";
 
 export default class OrtoniReport implements Reporter {
   private testResultProcessor: TestResultProcessor;
-  private htmlGenerator: HTMLGenerator;
   private fileManager: FileManager;
   private serverManager: ServerManager;
   private results: TestResultData[] = [];
@@ -54,7 +53,6 @@ export default class OrtoniReport implements Reporter {
       ortoniConfig.filename || "ortoni-report.html"
     );
     this.dbManager = new DatabaseManager();
-    this.htmlGenerator = new HTMLGenerator(ortoniConfig, this.dbManager);
     this.fileManager = new FileManager(this.folderPath);
     this.serverManager = new ServerManager(ortoniConfig);
     this.testResultProcessor = new TestResultProcessor("");

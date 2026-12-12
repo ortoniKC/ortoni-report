@@ -49,12 +49,11 @@ src/
 ├── ortoni-report.ts       # Main Playwright reporter class
 ├── mergeData.ts           # Logic for merging shard reports
 ├── helpers/               # Core business logic modules
-│   ├── databaseManager.ts # SQLite operations for history
+│   ├── databaseManager.ts # SQLite operations for history (WAL + batched queries)
 │   ├── fileManager.ts     # File I/O for reports/assets
 │   ├── HTMLGenerator.ts   # HTML report generation
 │   ├── resultProcessor.ts # Test result parsing
 │   ├── serverManager.ts   # Express server management
-│   ├── markdownConverter.ts
 │   └── templateLoader.ts
 ├── types/                 # TypeScript interfaces
 │   ├── reporterConfig.ts  # Configuration options
@@ -149,6 +148,7 @@ const config: OrtoniReportConfig = {
   projectName: "My Project",
   base64Image: false,
   saveHistory: true,
+  showProject: false,
   meta: { Environment: "QA" },
 };
 
@@ -236,27 +236,22 @@ For parallel runs, Playwright shards produce JSON files. Use `merge-report` to c
 
 ### Scripts
 
-- `npm run tsc`: Type check.
+- `npm run tsc`: Strict TypeScript type check.
 - `npm run build`: Full build.
+- `npm run test:unit`: Run Node unit tests (`unit-tests/report.test.mjs`).
 - `npm run release`: Publish to npm.
 
 ## Testing
 
-### Test Files
+### Unit Tests
 
-- Recommend to have a sepearate project to create test
+- Located in `unit-tests/`: `report.test.mjs` (runs via `node:test`).
+- Run with: `npm run test:unit`.
+
+### Sample Playwright Specs
+
 - Located in `tests/`: `demo-todo-app.spec.ts`, `example.spec.ts`.
 - Run with Playwright: `npx playwright test`.
-
-### Validation
-
-- After changes, run tests to ensure reporter works.
-- Test sharding and merging manually.
-
-### Coverage
-
-- No explicit coverage tool mentioned; rely on Playwright's test runs.
-- Need to add unit testing
 
 ## Dependencies and Ecosystem
 

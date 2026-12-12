@@ -31,10 +31,9 @@ src/
 │   ├── HTMLGenerator.ts      # Aggregates summary, project stats, groupings, and DB analytics
 │   ├── fileManager.ts        # Creates report dirs, injects JSON into dist/index.html, copies traceViewer
 │   ├── templateLoader.ts     # Resolves dist/index.html across CJS/ESM/dev paths
-│   ├── serverManager.ts      # Conditionally starts Express server on onExit
-│   └── markdownConverter.ts  # Converts Playwright error-context .md attachments to .html
+│   └── serverManager.ts      # Conditionally starts Express server on onExit
 └── utils/
-    ├── attachFiles.ts        # Copies/encodes screenshots, videos, traces, markdown attachments
+    ├── attachFiles.ts        # Async attachment copying/encoding & markdown->HTML via marked
     ├── groupProjects.ts      # Groups results by filePath -> suite -> (optional projectName)
     ├── expressServer.ts      # Express static server + OS browser launcher
     └── utils.ts              # Path normalization, HTML escaping, date formatting, suite extraction
@@ -54,9 +53,10 @@ src/
 
 | Command | Purpose | Notes |
 | --- | --- | --- |
-| `npm run tsc` | TypeScript typecheck | `tsconfig.json` does **not** currently enable `"strict": true`. |
+| `npm run tsc` | Strict TypeScript typecheck | `tsconfig.json` enables `"strict": true`. |
 | `npm run build` | Bundle CJS + ESM + `.d.ts` via `tsup` | Externals: `@playwright/test`, `playwright-core`, `sqlite`, `sqlite3`, `express`, `ansi-to-html`, `commander`. |
-| `npm run pack` | `npm pack && node ./copy-build.mjs` | **Warning**: `copy-build.mjs` has a hardcoded local path (`/Volumes/Koushik/GitHub/pw-test/...`). |
+| `npm run test:unit` | Run `node:test` unit suite | Runs `unit-tests/*.test.mjs` with `NODE_PATH=./node_modules`. |
+| `npm run pack` | `npm pack && node ./copy-build.mjs` | Target defaults to `/Volumes/Koushik/GitHub/pw-test`, overridable via `ORTONI_PACK_TARGET` or CLI arg. |
 | `npx playwright test` | Run sample Playwright specs in `tests/` | Uses `./src/ortoni-report.ts` directly in `playwright.config.ts`. |
 
 > [!IMPORTANT]
@@ -100,36 +100,12 @@ src/
 
 ---
 
-## 5. Prioritized Enhancement Roadmap
+## 5. Remaining Future Enhancements
 
-### P0 — Correctness & Stability Fixes
-1. **Fix `src/mergeData.ts`**:
-   - `await fileManager.writeReportFile(...)` and close `dbManager.close()` in a `finally` block.
-   - Normalize `outputFileName` with `ensureHtmlExtension`.
-   - Map `userConfig.type` back to `testType` (or serialize `testType` & `saveHistory` in `src/ortoni-report.ts`).
-   - Copy trace viewer assets when shards contain traces.
-2. **Harden HTML JSON injection (`src/helpers/fileManager.ts`)**:
-   - Use a function replacer in `html.replace(...)` and escape `<` (`\u003c`) to prevent `</script>` and `$`-pattern corruption.
-3. **Fix `escapeHtml` (`src/utils/utils.ts`)** to include `>` in `/[&<>"']/g`.
-4. **Guard `titlePath()` indexing (`src/helpers/resultProcessor.ts`)** against missing suite levels.
-
-### P1 — Type Safety, DX & Packaging Cleanup
-1. **Sync `OrtoniReportConfig` (`src/types/reporterConfig.ts`)**: Add missing `showProject?: boolean` used by `src/utils/groupProjects.ts:8`.
-2. **Enable strict TypeScript** (`"strict": true` in `tsconfig.json`) and resolve resulting type issues.
-3. **Sync CLI version (`src/cli.ts:9`)**: Read version dynamically from `package.json` instead of hardcoding `"4.0.1"`.
-4. **Clean up `package.json` & build scripts**:
-   - Fix `files` casing (`readme.md`, `changelog.md`) for case-sensitive filesystems.
-   - Remove unused `"handlebars"` from `tsup.config.ts` `external`.
-   - Make `copy-build.mjs` destination configurable via env var/CLI arg instead of hardcoded `/Volumes/Koushik/...`.
-5. **Implement port fallback** in `src/utils/expressServer.ts` when `EADDRINUSE` occurs.
-
-### P2 — Testing & Architecture
-1. **Add unit tests** (e.g., Vitest or Node `test` runner) covering:
-   - `mergeData.ts` (shard sorting, duration summing, `saveHistory` precedence, DB cleanup).
-   - `HTMLGenerator.ts` (deduplication across retries, pass/fail/flaky/skip counts, missing DB fallback).
-   - `resultProcessor.ts` & `utils.ts` (`escapeHtml`, `extractSuites`, `ensureHtmlExtension`).
-   - `databaseManager.ts` (in-memory `:memory:` SQLite tests for trends, flaky/slow queries).
-2. **Remove dead parameters**: `steps` and `errors` in `attachFiles` / `handleAttachment` (`src/utils/attachFiles.ts`) are currently unused.
+- **SQLite Retention / Pruning**: Add configurable run-history retention (e.g. max runs or max age) so `ortoni-data-history.sqlite` does not grow unbounded.
+- **Large-Suite Payload Splitting**: Optionally externalize heavy `testResult` / `testHistories` JSON from inline HTML when reports exceed a size threshold.
+- **GitHub Actions CI**: Add `.github/workflows/ci.yml` to run `npm run tsc`, `npm run build`, and `npm run test:unit` on PRs.
+- **End-to-End Reporter Tests**: Add automated Playwright integration tests covering real HTML generation (with `dist/index.html`) and CLI `merge-report`.
 
 ---
 
