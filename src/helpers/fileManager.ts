@@ -18,13 +18,12 @@ export class FileManager {
 
   async writeReportFile(filename: string, data: unknown): Promise<string> {
     let html = await readBundledTemplate();
-    // let html = fs.readFileSync(templatePath, "utf-8");
-    const reportJSON = JSON.stringify({
-      data,
-    });
-    html = html.replace("__ORTONI_TEST_REPORTDATA__", reportJSON);
-    const outputPath = path.join(process.cwd(), this.folderPath, filename);
-    fs.writeFileSync(outputPath, html);
+    const reportJSON = JSON.stringify({ data }).replace(/</g, "\\u003c");
+    html = html.replace("__ORTONI_TEST_REPORTDATA__", () => reportJSON);
+    const outputDir = path.resolve(process.cwd(), this.folderPath);
+    await fs.promises.mkdir(outputDir, { recursive: true });
+    const outputPath = path.join(outputDir, filename);
+    await fs.promises.writeFile(outputPath, html, "utf-8");
     return outputPath;
   }
 
@@ -41,43 +40,53 @@ export class FileManager {
 
   copyTraceViewerAssets(skip: boolean) {
     if (skip) return;
-    const traceViewerFolder = path.join(
-      require.resolve("playwright-core"),
-      "..",
-      "lib",
-      "vite",
-      "traceViewer"
-    );
-    const traceViewerTargetFolder = path.join(this.folderPath, "trace");
-    const traceViewerAssetsTargetFolder = path.join(
-      traceViewerTargetFolder,
-      "assets"
-    );
-
-    fs.mkdirSync(traceViewerAssetsTargetFolder, { recursive: true });
-
-    // Copy main trace viewer files
-    for (const file of fs.readdirSync(traceViewerFolder)) {
-      if (
-        file.endsWith(".map") ||
-        file.includes("watch") ||
-        file.includes("assets")
-      )
-        continue;
-      fs.copyFileSync(
-        path.join(traceViewerFolder, file),
-        path.join(traceViewerTargetFolder, file)
+    try {
+      const traceViewerTargetFolder = path.join(this.folderPath, "trace");
+      const traceViewerAssetsTargetFolder = path.join(
+        traceViewerTargetFolder,
+        "assets"
       );
-    }
 
-    // Copy assets
-    const assetsFolder = path.join(traceViewerFolder, "assets");
-    for (const file of fs.readdirSync(assetsFolder)) {
-      if (file.endsWith(".map") || file.includes("xtermModule")) continue;
-      fs.copyFileSync(
-        path.join(assetsFolder, file),
-        path.join(traceViewerAssetsTargetFolder, file)
+      // Skip copying if trace viewer assets are already present
+      if (fs.existsSync(path.join(traceViewerTargetFolder, "index.html"))) {
+        return;
+      }
+
+      const traceViewerFolder = path.join(
+        require.resolve("playwright-core"),
+        "..",
+        "lib",
+        "vite",
+        "traceViewer"
       );
+
+      fs.mkdirSync(traceViewerAssetsTargetFolder, { recursive: true });
+
+      // Copy main trace viewer files
+      for (const file of fs.readdirSync(traceViewerFolder)) {
+        if (
+          file.endsWith(".map") ||
+          file.includes("watch") ||
+          file.includes("assets")
+        )
+          continue;
+        fs.copyFileSync(
+          path.join(traceViewerFolder, file),
+          path.join(traceViewerTargetFolder, file)
+        );
+      }
+
+      // Copy assets
+      const assetsFolder = path.join(traceViewerFolder, "assets");
+      for (const file of fs.readdirSync(assetsFolder)) {
+        if (file.endsWith(".map") || file.includes("xtermModule")) continue;
+        fs.copyFileSync(
+          path.join(assetsFolder, file),
+          path.join(traceViewerAssetsTargetFolder, file)
+        );
+      }
+    } catch (error) {
+      console.warn("Ortoni Report: Failed to copy trace viewer assets:", error);
     }
   }
 }

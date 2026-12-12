@@ -6,7 +6,8 @@ export function startReportServer(
   reportFolder: string,
   reportFilename: string,
   port = 2004,
-  open: string | undefined
+  open: string | undefined,
+  retriesRemaining = 10
 ) {
   const app = express();
   app.use(express.static(reportFolder, { index: false }));
@@ -36,9 +37,17 @@ export function startReportServer(
     });
 
     server.on("error", (error: { code: string }) => {
-      if (error.code === "EADDRINUSE") {
-        console.error(
-          `Ortoni Report: Port ${port} is already in use. Trying a different port...`
+      if (error.code === "EADDRINUSE" && retriesRemaining > 0) {
+        const nextPort = port + 1;
+        console.warn(
+          `Ortoni Report: Port ${port} is already in use. Trying port ${nextPort}...`
+        );
+        startReportServer(
+          reportFolder,
+          reportFilename,
+          nextPort,
+          open,
+          retriesRemaining - 1
         );
       } else {
         console.error("Ortoni Report: Server error:", error);

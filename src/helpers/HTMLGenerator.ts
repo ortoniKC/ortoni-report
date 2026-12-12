@@ -96,22 +96,26 @@ export class HTMLGenerator {
     }
     const finalResults = Array.from(uniqueResults.values());
 
-    const totalTestsCount = finalResults.filter(
-      (r) => r.status !== "skipped"
-    ).length;
-    const passedTestsCount = finalResults.filter(
-      (r) => r.status === "passed"
-    ).length;
-    const flakyTestsCount = finalResults.filter(
-      (r) => r.status === "flaky"
-    ).length;
-    const failedTestsCount = finalResults.filter(
-      (r) => r.status === "failed" || r.status === "timedOut"
-    ).length;
-    const retryTestsCount = finalResults.reduce(
-      (sum, r) => sum + (r.retryAttemptCount || 0),
-      0
-    );
+    let totalTestsCount = 0;
+    let passedTestsCount = 0;
+    let flakyTestsCount = 0;
+    let failedTestsCount = 0;
+    let retryTestsCount = 0;
+
+    for (const r of finalResults) {
+      if (r.status !== "skipped") {
+        totalTestsCount++;
+      }
+      if (r.status === "passed") {
+        passedTestsCount++;
+      } else if (r.status === "flaky") {
+        flakyTestsCount++;
+      } else if (r.status === "failed" || r.status === "timedOut") {
+        failedTestsCount++;
+      }
+      retryTestsCount += r.retryAttemptCount || 0;
+    }
+
     const successRate =
       totalTestsCount === 0
         ? "0.00"
@@ -121,9 +125,20 @@ export class HTMLGenerator {
           ).toFixed(2);
 
     const allTags = new Set<string>();
-    results.forEach((result) =>
-      (result.testTags || []).forEach((tag) => allTags.add(tag))
-    );
+    let skippedTestsCount = 0;
+    const testIds: string[] = new Array(results.length);
+    for (let i = 0; i < results.length; i++) {
+      const result = results[i];
+      if (result.status === "skipped") {
+        skippedTestsCount++;
+      }
+      if (result.testTags) {
+        for (const tag of result.testTags) {
+          allTags.add(tag);
+        }
+      }
+      testIds[i] = `${result.filePath}:${result.projectName}:${result.title}`;
+    }
 
     const projectResults = this.calculateProjectResults(
       finalResults,
@@ -131,35 +146,39 @@ export class HTMLGenerator {
     );
     const lastRunDate = formatDateLocal(new Date());
 
-    // Fetch per-test histories only if DB manager exists; otherwise return empty history arrays.
-    const testHistories = await Promise.all(
-      results.map(async (result) => {
-        const testId = `${result.filePath}:${result.projectName}:${result.title}`;
-        if (!this.dbManager || !this.dbManager.getTestHistory) {
-          return {
-            testId,
-            history: [],
-          };
-        }
-        try {
-          const history = await this.dbManager.getTestHistory(testId);
-          return {
-            testId,
-            history: history ?? [],
-          };
-        } catch (err) {
-          // If a single test history fails, return empty history for that test and continue
-          console.warn(
-            `HTMLGenerator: failed to read history for ${testId}`,
-            err
-          );
-          return {
-            testId,
-            history: [],
-          };
-        }
-      })
-    );
+    // Fetch per-test histories in a single batched query when supported
+    let testHistories: { testId: string; history: any[] }[];
+    if (!this.dbManager) {
+      testHistories = testIds.map((testId) => ({ testId, history: [] }));
+    } else if (typeof this.dbManager.getTestHistories === "function") {
+      try {
+        const historyMap = await this.dbManager.getTestHistories(testIds);
+        testHistories = testIds.map((testId) => ({
+          testId,
+          history: historyMap.get(testId) ?? [],
+        }));
+      } catch (err) {
+        console.warn("HTMLGenerator: failed to read batched test histories", err);
+        testHistories = testIds.map((testId) => ({ testId, history: [] }));
+      }
+    } else if (typeof this.dbManager.getTestHistory === "function") {
+      testHistories = await Promise.all(
+        testIds.map(async (testId) => {
+          try {
+            const history = await this.dbManager!.getTestHistory(testId);
+            return { testId, history: history ?? [] };
+          } catch (err) {
+            console.warn(
+              `HTMLGenerator: failed to read history for ${testId}`,
+              err
+            );
+            return { testId, history: [] };
+          }
+        })
+      );
+    } else {
+      testHistories = testIds.map((testId) => ({ testId, history: [] }));
+    }
 
     // Fetch analytics/reportData using the safe getter (this will handle missing DB)
     const reportData = await this.getReportData();
@@ -169,7 +188,7 @@ export class HTMLGenerator {
         overAllResult: {
           pass: passedTestsCount,
           fail: failedTestsCount,
-          skip: results.filter((r) => r.status === "skipped").length,
+          skip: skippedTestsCount,
           retry: retryTestsCount,
           flaky: flakyTestsCount,
           total: passedTestsCount + failedTestsCount,
@@ -207,23 +226,57 @@ export class HTMLGenerator {
     results: TestResultData[],
     projectSet: Set<string>
   ) {
+    const projectMap = new Map<
+      string,
+      {
+        passedTests: number;
+        failedTests: number;
+        skippedTests: number;
+        retryTests: number;
+        flakyTests: number;
+      }
+    >();
+
+    for (const projectName of projectSet) {
+      projectMap.set(projectName, {
+        passedTests: 0,
+        failedTests: 0,
+        skippedTests: 0,
+        retryTests: 0,
+        flakyTests: 0,
+      });
+    }
+
+    for (const r of results) {
+      let stats = projectMap.get(r.projectName);
+      if (!stats) {
+        stats = {
+          passedTests: 0,
+          failedTests: 0,
+          skippedTests: 0,
+          retryTests: 0,
+          flakyTests: 0,
+        };
+        projectMap.set(r.projectName, stats);
+      }
+      if (r.status === "passed") stats.passedTests++;
+      else if (r.status === "failed" || r.status === "timedOut")
+        stats.failedTests++;
+      else if (r.status === "skipped") stats.skippedTests++;
+      else if (r.status === "flaky") stats.flakyTests++;
+      stats.retryTests += r.retryAttemptCount || 0;
+    }
+
     return Array.from(projectSet).map((projectName) => {
-      const projects = results.filter((r) => r.projectName === projectName);
-      const passedTests = projects.filter((r) => r.status === "passed").length;
-      const failedTests = projects.filter(
-        (r) => r.status === "failed" || r.status === "timedOut"
-      ).length;
+      const stats = projectMap.get(projectName)!;
       return {
         projectName,
-        passedTests,
-        failedTests,
-        skippedTests: projects.filter((r) => r.status === "skipped").length,
-        retryTests: projects.reduce(
-          (sum, r) => sum + (r.retryAttemptCount || 0),
-          0
-        ),
-        flakyTests: projects.filter((r) => r.status === "flaky").length,
-        totalTests: passedTests + failedTests,
+        passedTests: stats.passedTests,
+        failedTests: stats.failedTests,
+        skippedTests: stats.skippedTests,
+        retryTests: stats.retryTests,
+        flakyTests: stats.flakyTests,
+        totalTests: stats.passedTests + stats.failedTests,
       };
     });
   }

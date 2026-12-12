@@ -4,6 +4,7 @@ import * as path from "path";
 import { DatabaseManager } from "./helpers/databaseManager";
 import { HTMLGenerator } from "./helpers/HTMLGenerator";
 import { FileManager } from "./helpers/fileManager";
+import { ensureHtmlExtension } from "./utils/utils";
 
 /**
  * Merge shard JSON files into a single report while keeping ALL test results.
@@ -166,63 +167,75 @@ export async function mergeAllData(
   const saveHistory = saveHistoryFromOptions ?? saveHistoryFromShard ?? true;
 
   let dbManager: DatabaseManager | undefined;
-  let runId: number | undefined;
+  let runId: number | null | undefined;
 
-  if (saveHistory) {
-    try {
-      dbManager = new DatabaseManager();
-      const dbPath = path.join(folderPath, "ortoni-data-history.sqlite");
-      await dbManager.initialize(dbPath);
-      runId = await dbManager.saveTestRun();
-      if (typeof runId === "number") {
-        // Save all results (your saveTestResults may batch internally)
-        await dbManager.saveTestResults(runId, allResults);
-        console.info(
-          `Ortoni Report: Saved ${allResults.length} results to DB (runId=${runId}).`
+  try {
+    if (saveHistory) {
+      try {
+        dbManager = new DatabaseManager();
+        const dbPath = path.join(folderPath, "ortoni-data-history.sqlite");
+        await dbManager.initialize(dbPath);
+        runId = await dbManager.saveTestRun();
+        if (typeof runId === "number") {
+          // Save all results (your saveTestResults may batch internally)
+          await dbManager.saveTestResults(runId, allResults);
+          console.info(
+            `Ortoni Report: Saved ${allResults.length} results to DB (runId=${runId}).`
+          );
+        } else {
+          console.warn(
+            "Ortoni Report: Failed to create test run in DB; proceeding without saving results."
+          );
+        }
+      } catch (err) {
+        console.error(
+          "Ortoni Report: Error while saving history to DB. Proceeding without DB:",
+          err
         );
-      } else {
-        console.warn(
-          "Ortoni Report: Failed to create test run in DB; proceeding without saving results."
-        );
+        await dbManager?.close();
+        dbManager = undefined;
+        runId = undefined;
       }
-    } catch (err) {
-      console.error(
-        "Ortoni Report: Error while saving history to DB. Proceeding without DB:",
-        err
+    } else {
+      console.info(
+        "Ortoni Report: Skipping history save (saveHistory=false). (Typical for CI runs)"
       );
-      dbManager = undefined;
-      runId = undefined;
     }
-  } else {
-    console.info(
-      "Ortoni Report: Skipping history save (saveHistory=false). (Typical for CI runs)"
+
+    // Generate final report
+    const resolvedConfig = {
+      ...(mergedUserConfig || {}),
+      testType: mergedUserConfig?.testType ?? mergedUserConfig?.type,
+      meta: mergedUserMeta?.meta,
+    };
+    const htmlGenerator = new HTMLGenerator(resolvedConfig, dbManager);
+    const finalReportData = await htmlGenerator.generateFinalReport(
+      // filteredResults: typically filter out skipped for display (keeps existing behavior)
+      allResults.filter((r) => r.status !== "skipped"),
+      totalDuration,
+      allResults,
+      projectSet // pass Set<string> as original generateFinalReport expects
     );
+
+    // Write final HTML file
+    const fileManager = new FileManager(folderPath);
+    const outputFileName = ensureHtmlExtension(
+      options.file || "ortoni-report.html"
+    );
+    const outputPath = await fileManager.writeReportFile(
+      outputFileName,
+      finalReportData
+    );
+
+    const hasAnyTrace = allResults.some((r) => Boolean(r?.tracePath));
+    fileManager.copyTraceViewerAssets(!hasAnyTrace);
+
+    // Logs & debugging summary
+    console.log(`✅ Final merged report generated at ${outputPath}`);
+    console.log(`✅ Shards merged: ${sortedFiles.length}`);
+    console.log(`✅ Tests per shard:`, shardCounts);
+    console.log(`✅ Total tests merged ${allResults.length}`);
+  } finally {
+    await dbManager?.close();
   }
-
-  // Generate final report
-  const htmlGenerator = new HTMLGenerator(
-    { ...(mergedUserConfig || {}), meta: mergedUserMeta?.meta },
-    dbManager
-  );
-  const finalReportData = await htmlGenerator.generateFinalReport(
-    // filteredResults: typically filter out skipped for display (keeps existing behavior)
-    allResults.filter((r) => r.status !== "skipped"),
-    totalDuration,
-    allResults,
-    projectSet // pass Set<string> as original generateFinalReport expects
-  );
-
-  // Write final HTML file
-  const fileManager = new FileManager(folderPath);
-  const outputFileName = options.file || "ortoni-report.html";
-  const outputPath = fileManager.writeReportFile(
-    outputFileName,
-    finalReportData
-  );
-
-  // Logs & debugging summary
-  console.log(`✅ Final merged report generated at ${await outputPath}`);
-  console.log(`✅ Shards merged: ${sortedFiles.length}`);
-  console.log(`✅ Tests per shard:`, shardCounts);
-  console.log(`✅ Total tests merged ${allResults.length}`);
 }

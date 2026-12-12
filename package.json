@@ -5,6 +5,7 @@
   "scripts": {
     "tsc": "tsc",
     "build": "tsup",
+    "test:unit": "NODE_PATH=./node_modules node --test unit-tests/*.test.mjs",
     "release": "npm publish",
     "pack": "npm pack && node ./copy-build.mjs"
   },
@@ -14,8 +15,8 @@
   "files": [
     "dist/",
     "dist/index.html",
-    "README.md",
-    "CHANGELOG.md"
+    "readme.md",
+    "changelog.md"
   ],
   "repository": {
     "type": "git",

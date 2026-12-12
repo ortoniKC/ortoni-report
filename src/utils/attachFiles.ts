@@ -1,18 +1,21 @@
 import { TestResult } from "@playwright/test/reporter";
 import path from "path";
 import fs from "fs";
-import { Steps, TestResultData } from "../types/testResults";
+import { marked } from "marked";
+import { TestResultData } from "../types/testResults";
 import { OrtoniReportConfig } from "../types/reporterConfig";
-import { convertMarkdownToHtml } from "../helpers/markdownConverter";
 
-export function attachFiles(
+export async function attachFiles(
   subFolder: string,
   result: TestResult,
   testResult: TestResultData,
-  config: OrtoniReportConfig,
-  steps?: Steps[],
-  errors?: string[]
-) {
+  config: OrtoniReportConfig
+): Promise<void> {
+  testResult.screenshots = [];
+  testResult.videoPath = [];
+
+  if (!result.attachments || result.attachments.length === 0) return;
+
   const folderPath = config.folderPath || "ortoni-report";
   const attachmentsFolder = path.join(
     folderPath,
@@ -21,17 +24,16 @@ export function attachFiles(
     subFolder
   );
 
-  if (!fs.existsSync(attachmentsFolder)) {
-    fs.mkdirSync(attachmentsFolder, { recursive: true });
-  }
-
-  if (!result.attachments) return;
-
   const { base64Image } = config;
-  testResult.screenshots = [];
-  testResult.videoPath = [];
+  let dirCreated = false;
+  const ensureAttachmentsDir = async () => {
+    if (!dirCreated) {
+      await fs.promises.mkdir(attachmentsFolder, { recursive: true });
+      dirCreated = true;
+    }
+  };
 
-  result.attachments.forEach((attachment) => {
+  const tasks = result.attachments.map(async (attachment) => {
     const { contentType, name, path: attachmentPath, body } = attachment;
     if (!attachmentPath && !body) return;
 
@@ -47,69 +49,71 @@ export function attachFiles(
     const fullPath = path.join(attachmentsFolder, fileName);
 
     if (contentType === "image/png") {
-      handleImage(
+      await handleImage(
         attachmentPath,
         body,
         base64Image,
         fullPath,
         relativePath,
-        testResult
+        testResult,
+        ensureAttachmentsDir
       );
     } else if (name === "video") {
-      handleAttachment(
+      await handleBinaryAttachment(
         attachmentPath,
         fullPath,
         relativePath,
         "videoPath",
-        testResult
+        testResult,
+        ensureAttachmentsDir
       );
     } else if (name === "trace") {
-      handleAttachment(
+      await handleBinaryAttachment(
         attachmentPath,
         fullPath,
         relativePath,
         "tracePath",
-        testResult
+        testResult,
+        ensureAttachmentsDir
       );
     } else if (name === "error-context") {
-      handleAttachment(
+      await handleMarkdownAttachment(
         attachmentPath,
+        body,
         fullPath,
         relativePath,
-        "markdownPath",
         testResult,
-        steps,
-        errors
+        ensureAttachmentsDir
       );
     }
   });
+
+  await Promise.all(tasks);
 }
 
-function handleImage(
+async function handleImage(
   attachmentPath: string | undefined,
   body: Buffer | undefined,
   base64Image: boolean | undefined,
   fullPath: string,
   relativePath: string,
-  testResult: TestResultData
-) {
+  testResult: TestResultData,
+  ensureAttachmentsDir: () => Promise<void>
+): Promise<void> {
   let screenshotPath = "";
   if (attachmentPath) {
     try {
-      const screenshotContent = fs.readFileSync(
-        attachmentPath,
-        base64Image ? "base64" : undefined
-      );
-      screenshotPath = base64Image
-        ? `data:image/png;base64,${screenshotContent}`
-        : relativePath;
-
-      if (!base64Image) {
-        fs.copyFileSync(attachmentPath, fullPath);
+      if (base64Image) {
+        const content = await fs.promises.readFile(attachmentPath, "base64");
+        screenshotPath = `data:image/png;base64,${content}`;
+      } else {
+        await ensureAttachmentsDir();
+        await fs.promises.copyFile(attachmentPath, fullPath);
+        screenshotPath = relativePath;
       }
     } catch (error) {
       console.error(
-        `OrtoniReport: Failed to read screenshot file: ${attachmentPath}`,
+        `OrtoniReport: Failed to read/copy screenshot file: ${attachmentPath}`,
         error
       );
     }
@@ -121,30 +125,57 @@ function handleImage(
   }
 }
 
-function handleAttachment(
+async function handleBinaryAttachment(
   attachmentPath: string | undefined,
   fullPath: string,
   relativePath: string,
-  resultKey: "videoPath" | "tracePath" | "markdownPath",
+  resultKey: "videoPath" | "tracePath",
   testResult: TestResultData,
-  steps?: Steps[],
-  errors?: string[]
-) {
-  if (attachmentPath) {
-    fs.copyFileSync(attachmentPath, fullPath);
+  ensureAttachmentsDir: () => Promise<void>
+): Promise<void> {
+  if (!attachmentPath) return;
+  try {
+    await ensureAttachmentsDir();
+    await fs.promises.copyFile(attachmentPath, fullPath);
     if (resultKey === "videoPath") {
-      testResult[resultKey]?.push(relativePath);
-    } else if (resultKey === "tracePath") {
-      testResult[resultKey] = relativePath;
+      testResult.videoPath?.push(relativePath);
+    } else {
+      testResult.tracePath = relativePath;
     }
+  } catch (error) {
+    console.error(
+      `OrtoniReport: Failed to copy ${resultKey} attachment: ${attachmentPath}`,
+      error
+    );
   }
+}
 
-  if (resultKey === "markdownPath" && errors) {
+async function handleMarkdownAttachment(
+  attachmentPath: string | undefined,
+  body: Buffer | undefined,
+  fullPath: string,
+  relativePath: string,
+  testResult: TestResultData,
+  ensureAttachmentsDir: () => Promise<void>
+): Promise<void> {
+  try {
+    let markdownContent = "";
+    if (attachmentPath) {
+      markdownContent = await fs.promises.readFile(attachmentPath, "utf-8");
+    } else if (body) {
+      markdownContent = body.toString("utf-8");
+    } else {
+      return;
+    }
+
     const htmlPath = fullPath.replace(/\.md$/, ".html");
     const htmlRelativePath = relativePath.replace(/\.md$/, ".html");
-    convertMarkdownToHtml(fullPath, htmlPath);
-    testResult[resultKey] = htmlRelativePath;
-    return;
+    const rendered = await marked(markdownContent);
+    await ensureAttachmentsDir();
+    await fs.promises.writeFile(htmlPath, String(rendered || "").trim(), "utf-8");
+    testResult.markdownPath = htmlRelativePath;
+  } catch (error) {
+    console.error("OrtoniReport: Failed to process error-context markdown:", error);
   }
 }
 

@@ -6,7 +6,25 @@ import * as path from "path";
 import { mergeAllData } from "./mergeData";
 import { startReportServer } from "./utils/expressServer";
 
-program.version("4.0.1").description("Ortoni Report - CLI");
+function getPackageVersion(): string {
+  const candidates = [
+    path.resolve(__dirname, "../package.json"),
+    path.resolve(process.cwd(), "package.json"),
+  ];
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate)) {
+        const pkg = JSON.parse(fs.readFileSync(candidate, "utf-8"));
+        if (pkg?.version) return String(pkg.version);
+      }
+    } catch {
+      // ignore and try next candidate
+    }
+  }
+  return "4.10.0";
+}
+
+program.version(getPackageVersion()).description("Ortoni Report - CLI");
 
 program
   .command("show-report")

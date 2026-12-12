@@ -43,7 +43,7 @@ export function escapeHtml(unsafe: string): string {
   if (typeof unsafe !== "string") {
     return String(unsafe);
   }
-  return unsafe.replace(/[&<"']/g, function (match: string): string {
+  return unsafe.replace(/[&<>"']/g, function (match: string): string {
     const escapeMap: { [key: string]: string } = {
       "&": "&amp;",
       "<": "&lt;",
@@ -94,9 +94,12 @@ type SuiteAndTitle = {
 
 export function extractSuites(titlePath: string[]): SuiteAndTitle {
   const tagPattern = /@[\w]+/g;
-  const suiteParts = titlePath
-    .slice(3, titlePath.length - 1)
-    .map((p) => p.replace(tagPattern, "").trim());
+  const suiteParts =
+    titlePath.length > 4
+      ? titlePath
+          .slice(3, titlePath.length - 1)
+          .map((p) => (p ?? "").replace(tagPattern, "").trim())
+      : [];
   return {
     hierarchy: suiteParts.join(" > "), // full hierarchy
     topLevelSuite: suiteParts[0] ?? "", // first suite

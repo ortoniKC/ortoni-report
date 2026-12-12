@@ -10,7 +10,6 @@ export default defineConfig({
     "sqlite",
     "sqlite3",
     "express",
-    "handlebars",
     "ansi-to-html",
     "commander",
   ],
