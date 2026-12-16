@@ -12,7 +12,7 @@ const source = path.resolve(`ortoni-report-${version}.tgz`);
 const targetDir =
   process.argv[2] ||
   process.env.ORTONI_PACK_TARGET ||
-  "/Volumes/Koushik/GitHub/pw-test";
+  "/Users/letcode/Documents/GitHub/pw-test";
 const target = path.resolve(targetDir, `ortoni-report-${version}.tgz`);
 
 if (!fs.existsSync(source)) {
