@@ -57,8 +57,14 @@ export async function readBundledTemplate(
 
   // 3) Relative to this module (useful in dev or mono-repo)
   try {
-    const here = path.resolve(__dirname, "../dist/index.html");
-    if (fs.existsSync(here)) return fs.readFileSync(here, "utf-8");
+    const candidates = [
+      path.resolve(__dirname, "./index.html"),
+      path.resolve(__dirname, "../dist/index.html"),
+      path.resolve(__dirname, "../../dist/index.html"),
+    ];
+    for (const candidate of candidates) {
+      if (fs.existsSync(candidate)) return fs.readFileSync(candidate, "utf-8");
+    }
   } catch {
     // ignore
   }

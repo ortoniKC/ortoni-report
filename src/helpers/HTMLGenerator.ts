@@ -33,10 +33,19 @@ export class HTMLGenerator {
    * If no dbManager is provided, return empty defaults and a note explaining why.
    */
   async getReportData() {
+    const emptySummary = {
+      totalRuns: 0,
+      totalTests: 0,
+      passed: 0,
+      failed: 0,
+      passRate: 0,
+      avgDuration: 0,
+    };
+
     if (!this.dbManager) {
       return {
-        summary: {},
-        trends: {},
+        summary: emptySummary,
+        trends: [],
         flakyTests: [],
         slowTests: [],
         note: "Test history/trends are unavailable (saveHistory disabled or DB not initialized).",
@@ -47,10 +56,10 @@ export class HTMLGenerator {
       const [summary, trends, flakyTests, slowTests] = await Promise.all([
         this.dbManager.getSummaryData
           ? this.dbManager.getSummaryData()
-          : Promise.resolve({}),
+          : Promise.resolve(emptySummary),
         this.dbManager.getTrends
           ? this.dbManager.getTrends()
-          : Promise.resolve({}),
+          : Promise.resolve([]),
         this.dbManager.getFlakyTests
           ? this.dbManager.getFlakyTests()
           : Promise.resolve([]),
@@ -60,8 +69,8 @@ export class HTMLGenerator {
       ]);
 
       return {
-        summary: summary ?? {},
-        trends: trends ?? {},
+        summary: summary ?? emptySummary,
+        trends: Array.isArray(trends) ? trends : [],
         flakyTests: flakyTests ?? [],
         slowTests: slowTests ?? [],
       };
@@ -71,8 +80,8 @@ export class HTMLGenerator {
         err
       );
       return {
-        summary: {},
-        trends: {},
+        summary: emptySummary,
+        trends: [],
         flakyTests: [],
         slowTests: [],
         note: "Test history/trends could not be loaded due to a DB error.",
@@ -183,7 +192,7 @@ export class HTMLGenerator {
         tests: groupResults(this.ortoniConfig, results),
         testHistories,
         allTags: Array.from(allTags),
-        set: projectSet,
+        set: Array.from(projectSet),
       },
       userConfig: {
         projectName: this.ortoniConfig.projectName,
