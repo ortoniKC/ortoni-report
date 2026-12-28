@@ -19,17 +19,20 @@ export class TestResultProcessor {
     test: TestCase,
     result: TestResult,
     projectSet: Set<string>,
-    ortoniConfig: OrtoniReportConfig
+    ortoniConfig: OrtoniReportConfig,
+    pendingAttachments?: Promise<void>[]
   ): TestResultData {
     const status = test.outcome() === "flaky" ? "flaky" : result.status;
-    const projectName = test.titlePath()[1];
+    const titlePath = test.titlePath();
+    const projectName = titlePath[1] || "default";
     projectSet.add(projectName);
     const location = test.location;
-    const filePath = normalizeFilePath(test.titlePath()[2]);
+    const rawFilePath = titlePath[2] || location?.file || "";
+    const filePath = normalizeFilePath(rawFilePath);
     const tagPattern = /@[\w]+/g;
     const title = test.title.replace(tagPattern, "").trim();
-    const suite = test.titlePath()[3].replace(tagPattern, "").trim();
-    const suiteAndTitle = extractSuites(test.titlePath());
+    const suite = (titlePath[3] ?? "").replace(tagPattern, "").trim();
+    const suiteAndTitle = extractSuites(titlePath);
     const suiteHierarchy = suiteAndTitle.hierarchy;
 
     const testResult: TestResultData = {
@@ -37,7 +40,9 @@ export class TestResultProcessor {
       key: test.id,
       annotations: test.annotations,
       testTags: test.tags,
-      location: `${filePath}:${location.line}:${location.column}`,
+      location: location
+        ? `${filePath}:${location.line}:${location.column}`
+        : filePath,
       retryAttemptCount: result.retry,
       projectName: projectName,
       suite,
@@ -63,14 +68,15 @@ export class TestResultProcessor {
       testId: `${filePath}:${projectName}:${title}`,
     };
 
-    attachFiles(
+    const attachmentPromise = attachFiles(
       path.join(test.id, `retry-${result.retry}`),
       result,
       testResult,
-      ortoniConfig,
-      testResult.steps,
-      testResult.errors
+      ortoniConfig
     );
+    if (pendingAttachments) {
+      pendingAttachments.push(attachmentPromise);
+    }
     return testResult;
   }
 

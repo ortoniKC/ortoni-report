@@ -1,12 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, GanttChart, List } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { EllipsisBlock } from "@/components/ui/ellipsis-block";
 import { TabsContent } from "@/components/ui/tabs";
 import type { Steps, TestStatus } from "@/lib/types/OrtoniReportData";
 import { StatusPill } from "../common/statuspill";
-import { decodeHtmlEntities, formatIfJson } from "@/lib/utils";
+import { cn, decodeHtmlEntities, formatIfJson } from "@/lib/utils";
+import { StepTimeline } from "./StepTimeline";
+
+type StepsViewMode = "list" | "timeline";
+const STEPS_VIEW_STORAGE_KEY = "ortoni-steps-view";
+
+function getInitialStepsView(): StepsViewMode {
+  try {
+    const saved = localStorage.getItem(STEPS_VIEW_STORAGE_KEY);
+    if (saved === "list" || saved === "timeline") return saved;
+  } catch {
+    // Ignore storage access errors in restricted contexts
+  }
+  return "list";
+}
 
 /**
  * Recursively checks whether a step or any of its descendants
@@ -119,13 +134,69 @@ function renderStepsRecursive(steps: Steps[], level = 0, testStatus: TestStatus 
 }
 
 export function StepsTab({ steps, testStatus }: { steps: Steps[]; testStatus: TestStatus }) {
+  const [viewMode, setViewMode] = useState<StepsViewMode>(getInitialStepsView);
+
   if (!steps?.length) return null;
 
+  const handleViewChange = (mode: StepsViewMode) => {
+    setViewMode(mode);
+    try {
+      localStorage.setItem(STEPS_VIEW_STORAGE_KEY, mode);
+    } catch {
+      // Ignore storage access errors in restricted contexts
+    }
+  };
+
   return (
-    <TabsContent value="steps">
-      <EllipsisBlock title="Test Steps" key="steps">
-        {renderStepsRecursive(steps, 0, testStatus)}
-      </EllipsisBlock>
+    <TabsContent value="steps" className="space-y-3">
+      <div className="flex items-center justify-end">
+        <div
+          role="group"
+          aria-label="Steps view mode"
+          className="inline-flex items-center rounded-md border border-border/50 bg-muted/30 p-0.5"
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => handleViewChange("list")}
+            aria-pressed={viewMode === "list"}
+            className={cn(
+              "h-7 px-2.5 text-xs gap-1.5 rounded-sm",
+              viewMode === "list"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <List className="size-3.5" />
+            List
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => handleViewChange("timeline")}
+            aria-pressed={viewMode === "timeline"}
+            className={cn(
+              "h-7 px-2.5 text-xs gap-1.5 rounded-sm",
+              viewMode === "timeline"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <GanttChart className="size-3.5" />
+            Timeline
+          </Button>
+        </div>
+      </div>
+
+      {viewMode === "timeline" ? (
+        <StepTimeline steps={steps} testStatus={testStatus} />
+      ) : (
+        <EllipsisBlock title="Test Steps" key="steps">
+          {renderStepsRecursive(steps, 0, testStatus)}
+        </EllipsisBlock>
+      )}
     </TabsContent>
   );
 }

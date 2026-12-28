@@ -55,9 +55,9 @@ export function TestDetails({
   const testHistory = testHistories.find((h) => h.testId === test.testId);
 
   return (
-    <div className="h-full flex flex-col border bg-background overflow-hidden relative">
+    <div className="h-full flex flex-col bg-background overflow-hidden relative">
       {/* Header Section */}
-      <div className="p-5 border-b bg-muted/30">
+      <div className="px-5 py-4 border-b border-border/40">
         <div className="flex items-start justify-between gap-4 mb-3">
           <div className="flex-1 min-w-0">
             <TestHeader test={test} />

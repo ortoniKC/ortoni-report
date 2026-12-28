@@ -49,45 +49,48 @@ export function TestTabs({
       transition={{ duration: 0.25 }}
     >
       <Tabs defaultValue={defaultTab} onValueChange={handleTabChange} className="w-full">
-        <TabsList className="sticky top-0 z-40 flex w-full bg-background/95 dark:bg-background/95 backdrop-blur-md p-1 h-auto rounded-md overflow-x-auto border border-border/40 shadow-sm mb-4">
+        <TabsList className="sticky top-0 z-40 flex w-full justify-start gap-1 bg-background/95 dark:bg-background/95 backdrop-blur-md px-0 py-1.5 h-auto rounded-none overflow-x-auto border-b border-border/40 mb-4">
           {test.steps?.length > 0 && (
             <TabsTrigger
               value="steps"
-              className="py-2 text-xs gap-1 rounded-md"
+              className="py-1.5 px-2.5 text-xs gap-1.5 rounded-md data-[state=active]:bg-muted data-[state=active]:shadow-none"
             >
-              <ListChecks className="h-4 w-4" />
+              <ListChecks className="h-3.5 w-3.5" />
               Steps
             </TabsTrigger>
           )}
           {test.errors?.length > 0 && (
             <TabsTrigger
               value="errors"
-              className="py-2 text-xs gap-1 rounded-md"
+              className="py-1.5 px-2.5 text-xs gap-1.5 rounded-md data-[state=active]:bg-muted data-[state=active]:shadow-none"
             >
-              <AlertCircle className="h-4 w-4" />
+              <AlertCircle className="h-3.5 w-3.5" />
               Errors
             </TabsTrigger>
           )}
           {test.logs && (
-            <TabsTrigger value="logs" className="py-2 text-xs gap-1 rounded-md">
-              <ScrollText className="h-4 w-4" />
+            <TabsTrigger
+              value="logs"
+              className="py-1.5 px-2.5 text-xs gap-1.5 rounded-md data-[state=active]:bg-muted data-[state=active]:shadow-none"
+            >
+              <ScrollText className="h-3.5 w-3.5" />
               Logs
             </TabsTrigger>
           )}
           {allAttempts.length > 1 && (
             <TabsTrigger
               value="retries"
-              className="py-2 text-xs gap-1 rounded-md"
+              className="py-1.5 px-2.5 text-xs gap-1.5 rounded-md data-[state=active]:bg-muted data-[state=active]:shadow-none"
             >
-              <RefreshCcw className="h-4 w-4" />
+              <RefreshCcw className="h-3.5 w-3.5" />
               Retries ({allAttempts.length})
             </TabsTrigger>
           )}
           <TabsTrigger
             value="history"
-            className="py-2 text-xs gap-1 rounded-md"
+            className="py-1.5 px-2.5 text-xs gap-1.5 rounded-md data-[state=active]:bg-muted data-[state=active]:shadow-none"
           >
-            <History className="h-4 w-4" />
+            <History className="h-3.5 w-3.5" />
             History
           </TabsTrigger>
         </TabsList>

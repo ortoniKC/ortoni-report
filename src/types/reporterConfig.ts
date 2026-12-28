@@ -79,4 +79,10 @@ export interface OrtoniReportConfig {
    * @example false (to disable)
    */
   saveHistory?: boolean;
+
+  /**
+   * Group test results by project name inside each suite.
+   * @default false
+   */
+  showProject?: boolean;
 }

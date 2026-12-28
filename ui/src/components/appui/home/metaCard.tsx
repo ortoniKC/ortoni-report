@@ -1,7 +1,6 @@
 import { motion, useInView } from "framer-motion";
 import { Target, Gauge, CalendarClock, Timer } from "lucide-react";
 import { memo, useRef } from "react";
-import { BorderBeam } from "@/components/ui/border-beam";
 import { OverallExecutionResult } from "@/components/charts/overallExecutionChart";
 import type {
   Summary,
@@ -21,24 +20,15 @@ export const MetaCard = memo(
         <div className="relative z-10 container mx-auto">
           <div ref={missionRef} className="relative mx-auto mb-1 max-w-7xl">
             <motion.div
-              initial={{ opacity: 0, y: 40 }}
+              initial={{ opacity: 0, y: 20 }}
               animate={
-                missionInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 40 }
+                missionInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }
               }
-              transition={{ duration: 0.8, delay: 0.2, ease: "easeOut" }}
-              className="relative z-10"
+              transition={{ duration: 0.5, delay: 0.1, ease: "easeOut" }}
+              className="relative z-10 border-t border-border/40 pt-6"
             >
-              <motion.div
-                whileHover={{ y: -5, boxShadow: "0 20px 40px rgba(0,0,0,0.1)" }}
-                className="group border-border/40 relative block overflow-hidden rounded-2xl border bg-gradient-to-br p-6 md:p-8"
-              >
-                <BorderBeam
-                  duration={8}
-                  size={500}
-                  className="via-purple-500/40 from-transparent to-transparent"
-                />
-
-                <div className="flex items-center justify-center pb-6 border-b border-border/40">
+              <div>
+                <div className="flex items-center justify-center pb-5 border-b border-border/40">
                   <div className="flex flex-wrap items-center justify-center gap-6 md:gap-10">
                     <div className="flex items-center gap-2">
                       <Gauge className="h-4.5 w-4.5 text-primary" />
@@ -101,7 +91,7 @@ export const MetaCard = memo(
                     </div>
                   </div>
                 </div>
-              </motion.div>
+              </div>
             </motion.div>
           </div>
         </div>

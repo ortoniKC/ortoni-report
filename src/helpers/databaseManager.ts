@@ -12,10 +12,26 @@ export class DatabaseManager {
         driver: sqlite3.Database,
       });
 
+      await this.configurePragmas(dbPath);
       await this.createTables();
       await this.createIndexes();
     } catch (error) {
       console.error("OrtoniReport: Error initializing database:", error);
+    }
+  }
+
+  private async configurePragmas(dbPath: string): Promise<void> {
+    if (!this.db) return;
+    try {
+      const isMemory = dbPath === ":memory:";
+      await this.db.exec(`
+        ${isMemory ? "" : "PRAGMA journal_mode = WAL;"}
+        PRAGMA synchronous = NORMAL;
+        PRAGMA temp_store = MEMORY;
+        PRAGMA cache_size = -16000;
+      `);
+    } catch (error) {
+      console.warn("OrtoniReport: Failed to apply SQLite PRAGMAs:", error);
     }
   }
 
@@ -56,6 +72,7 @@ export class DatabaseManager {
       await this.db.exec(`
         CREATE INDEX IF NOT EXISTS idx_test_id ON test_results (test_id);
         CREATE INDEX IF NOT EXISTS idx_run_id ON test_results (run_id);
+        CREATE INDEX IF NOT EXISTS idx_test_id_id ON test_results (test_id, id DESC);
       `);
     } catch (error) {
       console.error("OrtoniReport: Error creating indexes:", error);
@@ -94,10 +111,11 @@ export class DatabaseManager {
       return;
     }
 
+    let stmt: Awaited<ReturnType<Database["prepare"]>> | undefined;
     try {
       await this.db.exec("BEGIN TRANSACTION;");
 
-      const stmt = await this.db.prepare(`
+      stmt = await this.db.prepare(`
         INSERT INTO test_results (run_id, test_id, status, duration)
         VALUES (?, ?, ?, ?)
       `);
@@ -112,10 +130,93 @@ export class DatabaseManager {
       }
 
       await stmt.finalize();
+      stmt = undefined;
       await this.db.exec("COMMIT;");
     } catch (error) {
-      await this.db.exec("ROLLBACK;");
+      if (stmt) {
+        try {
+          await stmt.finalize();
+        } catch {
+          // ignore finalize error during rollback
+        }
+      }
+      try {
+        await this.db.exec("ROLLBACK;");
+      } catch {
+        // ignore rollback error if transaction wasn't active
+      }
       console.error("OrtoniReport: Error saving test results:", error);
+    }
+  }
+
+  async getTestHistories(
+    testIds: string[],
+    limit: number = 25
+  ): Promise<Map<string, { status: string; duration: number; run_date: string }[]>> {
+    const historyMap = new Map<
+      string,
+      { status: string; duration: number; run_date: string }[]
+    >();
+    if (!this.db) {
+      console.error("OrtoniReport: Database not initialized");
+      return historyMap;
+    }
+
+    const uniqueIds = Array.from(new Set(testIds));
+    if (uniqueIds.length === 0) return historyMap;
+
+    const CHUNK_SIZE = 400;
+    try {
+      for (let i = 0; i < uniqueIds.length; i += CHUNK_SIZE) {
+        const chunk = uniqueIds.slice(i, i + CHUNK_SIZE);
+        const placeholders = chunk.map(() => "?").join(",");
+        const rows = await this.db.all<
+          {
+            test_id: string;
+            status: string;
+            duration: number;
+            run_date: string;
+          }[]
+        >(
+          `
+          SELECT test_id, status, duration, run_date
+          FROM (
+            SELECT
+              tr.test_id,
+              tr.status,
+              tr.duration,
+              trun.run_date,
+              ROW_NUMBER() OVER (
+                PARTITION BY tr.test_id
+                ORDER BY datetime(trun.run_date) DESC, tr.id DESC
+              ) AS rn
+            FROM test_results tr
+            JOIN test_runs trun ON tr.run_id = trun.id
+            WHERE tr.test_id IN (${placeholders})
+          )
+          WHERE rn <= ?
+          ORDER BY test_id, rn DESC
+        `,
+          [...chunk, limit]
+        );
+
+        for (const row of rows) {
+          let list = historyMap.get(row.test_id);
+          if (!list) {
+            list = [];
+            historyMap.set(row.test_id, list);
+          }
+          list.push({
+            status: row.status,
+            duration: row.duration,
+            run_date: row.run_date,
+          });
+        }
+      }
+      return historyMap;
+    } catch (error) {
+      console.error("OrtoniReport: Error getting batched test histories:", error);
+      return historyMap;
     }
   }
 

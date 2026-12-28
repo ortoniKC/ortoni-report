@@ -1,7 +1,6 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ImageIcon } from "lucide-react";
 import { ScreenshotDialog } from "./ScreenshotDialog";
 import { VideoDialog } from "./VideoDialog";
 import { HtmlViewerDrawer } from "../openMarkdown";
@@ -39,11 +38,6 @@ export function TestAttachments({
       transition={{ duration: 0.3 }}
       className="mb-6"
     >
-      <h4 className="font-medium mb-3 flex items-center gap-2">
-        <ImageIcon className="h-4 w-4" />
-        Test Attachments
-      </h4>
-
       <div className="flex flex-wrap gap-2">
         {/* Single screenshot */}
         {test.screenshotPath && (
