@@ -34,12 +34,10 @@ export function RetryTab({
     <div
       key={test.key}
       className={cn(
-        "p-3 rounded-lg border transition-all cursor-pointer relative",
-        test.key === currentKey
-          ? "border-primary bg-primary/5"
-          : "border-border bg-card/50",
-        compareIndices.includes(index) &&
-        "ring-2 ring-primary/40 ring-offset-1",
+        "p-3 rounded-lg transition-colors cursor-pointer relative",
+        compareIndices.includes(index)
+          ? "bg-primary/10 border-l-2 border-l-primary"
+          : "bg-muted/30 hover:bg-muted/50",
       )}
       onClick={() => {
         // Toggle selection for comparison
@@ -117,7 +115,7 @@ export function RetryTab({
             ))}
           </div>
         ) : (
-          <div className="text-[10px] text-muted-foreground italic p-2 border rounded border-dashed opacity-60">
+          <div className="text-[11px] text-muted-foreground italic py-2 opacity-70">
             No errors
           </div>
         )}
@@ -141,7 +139,7 @@ export function RetryTab({
             ))}
           </div>
         ) : (
-          <div className="text-[10px] text-muted-foreground italic p-2 border rounded border-dashed opacity-60">
+          <div className="text-[11px] text-muted-foreground italic py-2 opacity-70">
             No screenshots
           </div>
         )}

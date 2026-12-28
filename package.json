@@ -1,6 +1,6 @@
 {
   "name": "ortoni-report",
-  "version": "4.10.0",
+  "version": "4.10.1",
   "description": "Playwright Report By LetCode with Koushik",
   "workspaces": [
     "ui"
@@ -15,6 +15,9 @@
     "dev:ui": "npm run dev -w ortoni-report-ui",
     "lint:ui": "npm run lint -w ortoni-report-ui",
     "preview:ui": "npm run preview -w ortoni-report-ui",
+    "test:unit": "NODE_PATH=./node_modules node --test unit-tests/*.test.mjs",
+    "test:ui": "npm run test -w ortoni-report-ui",
+    "test": "npm run test:unit && npm run test:ui",
     "prepack": "npm run build",
     "release": "npm publish",
     "pack": "npm pack && node ./copy-build.mjs"

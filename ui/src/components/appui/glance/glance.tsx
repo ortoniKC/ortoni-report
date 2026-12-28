@@ -8,7 +8,18 @@ import {
 import { memo, useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { FilterBar } from "../common/filterBar";
-import { StatusPill } from "../common/statuspill";
+import { cn } from "@/lib/utils";
+
+const STATUS_DOT_CLASS: Record<string, string> = {
+  passed: "bg-emerald-500",
+  failed: "bg-red-500",
+  interrupted: "bg-red-500",
+  timedOut: "bg-amber-500",
+  flaky: "bg-amber-500",
+  skipped: "bg-slate-400",
+  expected: "bg-slate-400",
+  unexpected: "bg-red-500",
+};
 
 interface SuiteData {
   name: string;
@@ -71,13 +82,13 @@ export const GlancePage = memo(
             </div>
 
             <motion.div
-              initial={{ opacity: 0, y: 15 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, ease: "easeOut" }}
-              className="flex-1 flex flex-col overflow-hidden rounded-2xl border shadow-sm hover:shadow-md transition-shadow"
+              transition={{ duration: 0.35, ease: "easeOut" }}
+              className="flex-1 flex flex-col overflow-hidden border-y border-border/40"
             >
               {filtered.length === 0 ? (
-                <p className="text-center py-4 text-muted-foreground">
+                <p className="text-center py-6 text-muted-foreground">
                   No tests match the current filters
                 </p>
               ) : (
@@ -85,52 +96,60 @@ export const GlancePage = memo(
                   {/* Scrollable Table */}
                   <div className="flex-1 overflow-auto">
                     <table className="table-auto whitespace-nowrap min-w-[900px] w-full text-sm">
-                      <thead className="bg-muted sticky top-0 z-10">
+                      <thead className="bg-muted/40 border-b border-border/40 sticky top-0 z-10 text-xs text-muted-foreground">
                         <tr>
-                          <th className="text-left px-3 py-2">File</th>
-                          <th className="text-left px-3 py-2">Suite</th>
-                          <th className="text-left px-3 py-2">Test</th>
-                          <th className="text-left px-3 py-2">Project</th>
-                          <th className="text-left px-3 py-2">Status</th>
-                          <th className="text-left px-3 py-2">Duration</th>
+                          <th className="text-left font-medium px-3 py-2.5">File</th>
+                          <th className="text-left font-medium px-3 py-2.5">Suite</th>
+                          <th className="text-left font-medium px-3 py-2.5">Test</th>
+                          <th className="text-left font-medium px-3 py-2.5">Project</th>
+                          <th className="text-left font-medium px-3 py-2.5">Status</th>
+                          <th className="text-left font-medium px-3 py-2.5">Duration</th>
                         </tr>
                       </thead>
-                      <tbody>
+                      <tbody className="divide-y divide-border/30">
                         <AnimatePresence>
                           {currentPageData.map((r) => (
                             <motion.tr
                               key={r.key}
-                              initial={{ opacity: 0, y: 10 }}
+                              initial={{ opacity: 0, y: 6 }}
                               animate={{ opacity: 1, y: 0 }}
-                              exit={{ opacity: 0, y: -10 }}
-                              transition={{ duration: 0.25 }}
-                              className="group transition-colors border-b"
+                              exit={{ opacity: 0, y: -6 }}
+                              transition={{ duration: 0.2 }}
+                              className="group transition-colors hover:bg-muted/30"
                             >
                               <td
-                                className="px-3 py-2 truncate max-w-[240px] group-hover:bg-muted/20"
+                                className="px-3 py-2.5 truncate max-w-[240px]"
                                 title={r.location}
                               >
                                 {r.location}
                               </td>
                               <td
-                                className="px-3 py-2 truncate max-w-[280px] group-hover:bg-muted/20"
+                                className="px-3 py-2.5 truncate max-w-[280px]"
                                 title={r.suite}
                               >
                                 {r.suite}
                               </td>
                               <td
-                                className="px-3 py-2 truncate max-w-[320px] font-medium group-hover:bg-muted/30"
+                                className="px-3 py-2.5 truncate max-w-[320px] font-medium"
                                 title={r.title}
                               >
                                 {r.title}
                               </td>
-                              <td className="px-3 py-2 capitalize group-hover:bg-muted/20">
+                              <td className="px-3 py-2.5 capitalize">
                                 {r.projectName}
                               </td>
-                              <td className="px-3 py-2">
-                                <StatusPill status={r.status} />
+                              <td className="px-3 py-2.5">
+                                <span className="inline-flex items-center gap-1.5 text-xs capitalize">
+                                  <span
+                                    className={cn(
+                                      "size-2 rounded-full shrink-0",
+                                      STATUS_DOT_CLASS[r.status] ?? "bg-slate-400",
+                                    )}
+                                  />
+                                  <span>{r.status}</span>
+                                </span>
                               </td>
-                              <td className="px-3 py-2 group-hover:bg-muted/20">
+                              <td className="px-3 py-2.5 tabular-nums">
                                 {formatDuration(r.duration) || "-"}
                               </td>
                             </motion.tr>
@@ -141,7 +160,7 @@ export const GlancePage = memo(
                   </div>
 
                   {/* Pagination */}
-                  <div className="flex items-center justify-between p-3 border-t bg-muted/30 text-sm">
+                  <div className="flex items-center justify-between px-3 py-2.5 border-t border-border/40 text-xs text-muted-foreground">
                     <span>
                       Page {page} of {totalPages}
                     </span>

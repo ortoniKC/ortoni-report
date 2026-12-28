@@ -18,14 +18,8 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import type { Summary } from "@/lib/types/OrtoniReportData";
+import { cn } from "@/lib/utils";
 import { memo } from "react";
 
 export const description = "An interactive pie chart";
@@ -104,9 +98,10 @@ export const OverallExecutionResult = memo((props: { summary: Summary; className
     return summaryChartData.findIndex((item) => item.status === activestatus);
   }, [activestatus, summaryChartData]);
 
-  const availableStatuses = summaryChartData
-    .filter((item) => item.tests > 0)
-    .map((item) => item.status);
+  const activeItem =
+    activeIndex >= 0 ? summaryChartData[activeIndex] : undefined;
+
+  const availableStatuses = summaryChartData.filter((item) => item.tests > 0);
 
   return (
     <Card data-chart={id} className={`flex flex-col ${borderless ? "bg-transparent border-0 shadow-none" : ""} ${className || ""}`}>
@@ -116,43 +111,12 @@ export const OverallExecutionResult = memo((props: { summary: Summary; className
           <CardTitle>Summary</CardTitle>
           <CardDescription>Overall execution results</CardDescription>
         </div>
-        {availableStatuses.length > 0 && (
-          <Select value={activestatus} onValueChange={setActivestatus}>
-            <SelectTrigger
-              className="h-7 w-[130px] rounded-lg pl-2.5"
-              aria-label="Select a value"
-            >
-              <SelectValue placeholder="Select status" />
-            </SelectTrigger>
-            <SelectContent align="end" className="rounded-xl">
-              {availableStatuses.map((key) => {
-                const config = chartConfig[key as keyof typeof chartConfig];
-                if (!config) return null;
-                return (
-                  <SelectItem
-                    key={key}
-                    value={key}
-                    className="rounded-lg [&_span]:flex"
-                  >
-                    <div className="flex items-center gap-2 text-xs">
-                      <span
-                        className="flex h-3 w-3 shrink-0 rounded-xs"
-                        style={{ backgroundColor: `var(--color-${key})` }}
-                      />
-                      {config.label}
-                    </div>
-                  </SelectItem>
-                );
-              })}
-            </SelectContent>
-          </Select>
-        )}
       </CardHeader>
-      <CardContent className="flex flex-1 justify-center pb-0">
+      <CardContent className="flex flex-1 flex-col items-center justify-center gap-3 pb-2">
         <ChartContainer
           id={id}
           config={chartConfig}
-          className="mx-auto aspect-square w-full max-w-[300px] h-[250px]"
+          className="mx-auto aspect-square w-full max-w-[260px] h-[220px]"
         >
           <PieChart>
             <ChartTooltip
@@ -163,19 +127,25 @@ export const OverallExecutionResult = memo((props: { summary: Summary; className
               data={summaryChartData}
               dataKey="tests"
               nameKey="status"
-              innerRadius={60}
+              innerRadius={56}
               strokeWidth={5}
-              activeIndex={activeIndex}
+              activeIndex={activeIndex >= 0 ? activeIndex : undefined}
+              onMouseEnter={(_, index) => {
+                const hovered = summaryChartData[index];
+                if (hovered && hovered.tests > 0) {
+                  setActivestatus(hovered.status);
+                }
+              }}
               activeShape={({
                 outerRadius = 0,
                 ...props
               }: PieSectorDataItem) => (
                 <g>
-                  <Sector {...props} outerRadius={outerRadius + 10} />
+                  <Sector {...props} outerRadius={outerRadius + 8} />
                   <Sector
                     {...props}
-                    outerRadius={outerRadius + 25}
-                    innerRadius={outerRadius + 12}
+                    outerRadius={outerRadius + 20}
+                    innerRadius={outerRadius + 10}
                   />
                 </g>
               )}
@@ -183,6 +153,9 @@ export const OverallExecutionResult = memo((props: { summary: Summary; className
               <Label
                 content={({ viewBox }) => {
                   if (viewBox && "cx" in viewBox && "cy" in viewBox) {
+                    const activeConfig = activeItem
+                      ? chartConfig[activeItem.status as keyof typeof chartConfig]
+                      : undefined;
                     return (
                       <text
                         x={viewBox.cx}
@@ -195,14 +168,14 @@ export const OverallExecutionResult = memo((props: { summary: Summary; className
                           y={viewBox.cy}
                           className="fill-foreground text-3xl font-bold"
                         >
-                          {summaryChartData[activeIndex].tests.toLocaleString()}
+                          {(activeItem?.tests ?? 0).toLocaleString()}
                         </tspan>
                         <tspan
                           x={viewBox.cx}
-                          y={(viewBox.cy || 0) + 24}
-                          className="fill-muted-foreground"
+                          y={(viewBox.cy || 0) + 22}
+                          className="fill-muted-foreground text-xs"
                         >
-                          Tests
+                          {activeConfig?.label ?? "Tests"}
                         </tspan>
                       </text>
                     );
@@ -212,6 +185,43 @@ export const OverallExecutionResult = memo((props: { summary: Summary; className
             </Pie>
           </PieChart>
         </ChartContainer>
+
+        {availableStatuses.length > 0 && (
+          <div
+            className="flex flex-wrap items-center justify-center gap-1.5"
+            role="list"
+            aria-label="Execution status breakdown"
+          >
+            {availableStatuses.map((item) => {
+              const config = chartConfig[item.status as keyof typeof chartConfig];
+              if (!config) return null;
+              const isActive = item.status === activestatus;
+              return (
+                <button
+                  key={item.status}
+                  type="button"
+                  onMouseEnter={() => setActivestatus(item.status)}
+                  onClick={() => setActivestatus(item.status)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors cursor-pointer",
+                    isActive
+                      ? "bg-muted text-foreground font-medium"
+                      : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                  )}
+                >
+                  <span
+                    className="size-2 rounded-full shrink-0"
+                    style={{ backgroundColor: `var(--color-${item.status})` }}
+                  />
+                  <span>{config.label}</span>
+                  <span className="tabular-nums text-[11px] opacity-80">
+                    {item.tests}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </CardContent>
     </Card>
   );

@@ -11,7 +11,14 @@ import {
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { cn, ensureArray, formatDuration } from "@/lib/utils";
 import { motion } from "framer-motion";
-import { ChevronsUpDown, ChevronsDownUp, ChevronDown } from "lucide-react";
+import { ChevronsUpDown, ChevronsDownUp, ChevronDown, ArrowUpDown } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 import { useSearchParams } from "react-router-dom";
 import type {
@@ -36,6 +43,38 @@ import {
 import { TruncatedTooltip } from "@/components/ui/truncated-tooltip";
 
 
+type SortOrder = "default" | "slowest" | "fastest" | "failed";
+
+function getFailureRank(status: TestResultItem["status"]): number {
+  if (
+    status === "failed" ||
+    status === "timedOut" ||
+    status === "interrupted" ||
+    status === "expected" ||
+    status === "unexpected"
+  ) {
+    return 0;
+  }
+  if (status === "flaky") return 1;
+  if (status === "skipped") return 2;
+  return 3;
+}
+
+function compareTests(
+  a: TestResultItem,
+  b: TestResultItem,
+  sortOrder: SortOrder,
+): number {
+  if (sortOrder === "slowest") return (b.duration ?? 0) - (a.duration ?? 0);
+  if (sortOrder === "fastest") return (a.duration ?? 0) - (b.duration ?? 0);
+  if (sortOrder === "failed") {
+    const rankDiff = getFailureRank(a.status) - getFailureRank(b.status);
+    if (rankDiff !== 0) return rankDiff;
+    return (b.duration ?? 0) - (a.duration ?? 0);
+  }
+  return 0;
+}
+
 export const TestList = memo(
   (props: { tests: TestResult }) => {
     const { tests } = props;
@@ -45,6 +84,10 @@ export const TestList = memo(
     const [open, setOpen] = useState(false);
     const [isAllExpanded, setIsAllExpanded] = useState(false);
     const [expandedFiles, setExpandedFiles] = useState<Set<string>>(new Set());
+    const [isFilterActive, setIsFilterActive] = useState(false);
+    const [sortOrder, setSortOrder] = useState<SortOrder>("default");
+    const preFilterExpandedRef = useRef<Set<string> | null>(null);
+    const wasFilterActiveRef = useRef(false);
     const [searchParams, setSearchParams] = useSearchParams();
     const [focusedIndex, setFocusedIndex] = useState(-1);
     // #9: edge-shake animation trigger
@@ -106,12 +149,117 @@ export const TestList = memo(
     const [filtered, setFiltered] = useState(flattened);
     const filteredKeys = useMemo(() => new Set(filtered.map((t) => t.key)), [filtered]);
 
-    // #10: O(1) key → filtered-index lookup (avoids findIndex per virtualizer row)
+    /** ─────────────────────────────
+     * Group & sort tests by file (preserving file-tree structure)
+     */
+    const sortedGroups = useMemo(() => {
+      const groups: {
+        filePath: string;
+        suites: Record<string, unknown>;
+        testsInFile: (TestResultItem & { filePath: string; suite: string })[];
+        counts: { passed: number; failed: number; flaky: number; skipped: number };
+        maxDuration: number;
+        minDuration: number;
+      }[] = [];
+
+      Object.entries(tests.tests ?? {}).forEach(([filePath, suites]) => {
+        const testsInFile: (TestResultItem & { filePath: string; suite: string })[] = [];
+        Object.entries(suites ?? {}).forEach(([suiteName, suiteData]) => {
+          ensureArray(suiteData).forEach((t: TestResultItem) => {
+            if (filteredKeys.has(t.key)) {
+              testsInFile.push({ ...t, filePath, suite: suiteName });
+            }
+          });
+        });
+
+        if (testsInFile.length === 0) return;
+
+        if (sortOrder !== "default") {
+          testsInFile.sort((a, b) => compareTests(a, b, sortOrder));
+        }
+
+        const counts = { passed: 0, failed: 0, flaky: 0, skipped: 0 };
+        let maxDuration = 0;
+        let minDuration = Infinity;
+        for (let i = 0; i < testsInFile.length; i++) {
+          const t = testsInFile[i];
+          const dur = t.duration ?? 0;
+          if (dur > maxDuration) maxDuration = dur;
+          if (dur < minDuration) minDuration = dur;
+
+          const s = t.status;
+          if (s === "passed") counts.passed++;
+          else if (
+            s === "failed" ||
+            s === "timedOut" ||
+            s === "interrupted" ||
+            s === "expected" ||
+            s === "unexpected"
+          ) {
+            counts.failed++;
+          } else if (s === "flaky") {
+            counts.flaky++;
+          } else if (s === "skipped") {
+            counts.skipped++;
+          }
+        }
+
+        groups.push({
+          filePath,
+          suites,
+          testsInFile,
+          counts,
+          maxDuration,
+          minDuration: minDuration === Infinity ? 0 : minDuration,
+        });
+      });
+
+      if (sortOrder === "slowest") {
+        groups.sort((a, b) => b.maxDuration - a.maxDuration);
+      } else if (sortOrder === "fastest") {
+        groups.sort((a, b) => a.minDuration - b.minDuration);
+      } else if (sortOrder === "failed") {
+        groups.sort((a, b) => {
+          if (b.counts.failed !== a.counts.failed) return b.counts.failed - a.counts.failed;
+          if (b.counts.flaky !== a.counts.flaky) return b.counts.flaky - a.counts.flaky;
+          return b.maxDuration - a.maxDuration;
+        });
+      }
+
+      return groups;
+    }, [tests.tests, filteredKeys, sortOrder]);
+
+    // Ordered flat list matching the exact displayed order for J/K navigation
+    const orderedFiltered = useMemo(
+      () => sortedGroups.flatMap((g) => g.testsInFile),
+      [sortedGroups],
+    );
+
+    // Auto-expand matching files when filters/search are active; restore when cleared
+    useEffect(() => {
+      if (isFilterActive) {
+        if (!wasFilterActiveRef.current) {
+          preFilterExpandedRef.current = new Set(expandedFiles);
+          wasFilterActiveRef.current = true;
+        }
+        setExpandedFiles(new Set(sortedGroups.map((g) => g.filePath)));
+      } else if (wasFilterActiveRef.current) {
+        wasFilterActiveRef.current = false;
+        const restored = preFilterExpandedRef.current;
+        preFilterExpandedRef.current = null;
+        if (restored) {
+          setExpandedFiles(restored);
+        }
+      }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isFilterActive, sortedGroups]);
+
+    // #10: O(1) key → orderedFiltered-index lookup (avoids findIndex per virtualizer row)
     const filteredIndexMap = useMemo<Map<string, number>>(() => {
       const map = new Map<string, number>();
-      filtered.forEach((t, i) => map.set(t.key, i));
+      orderedFiltered.forEach((t, i) => map.set(t.key, i));
       return map;
-    }, [filtered]);
+    }, [orderedFiltered]);
 
     const handleTestClick = useCallback(
       (test: TestResultItem) => {
@@ -170,24 +318,14 @@ export const TestList = memo(
       // resetting to -1 (which would desync the sheet from keyboard navigation).
       setFocusedIndex((_prev) => {
         if (selectedTest) {
-          const newIdx = filtered.findIndex((t) => t.key === selectedTest.key);
+          const newIdx = orderedFiltered.findIndex((t) => t.key === selectedTest.key);
           // If the selected test is still in the filtered set, keep it focused;
           // otherwise fall back to -1 (it was filtered out).
           return newIdx !== -1 ? newIdx : -1;
         }
         return -1;
       });
-
-      // If filtering is active, auto-expand files that have matches
-      if (filtered.length !== flattened.length) {
-        const matchingFiles = new Set(filtered.map(t => t.filePath));
-        setExpandedFiles(prev => {
-          const next = new Set(prev);
-          matchingFiles.forEach(f => next.add(f));
-          return next;
-        });
-      }
-    }, [filtered, flattened.length, selectedTest]);
+    }, [orderedFiltered, selectedTest]);
 
     // ─── #9: Edge shake helper ───────────────────────────────────────────────
     const triggerEdgeShake = useCallback((edge: "top" | "bottom") => {
@@ -207,14 +345,14 @@ export const TestList = memo(
 
     // ─── Next / Previous Navigation Helpers (J / K) ────────────────────────
     const handleNext = useCallback(() => {
-      if (filtered.length === 0) return;
+      if (orderedFiltered.length === 0) return;
       const currentIdx = selectedTest
         ? (filteredIndexMap.get(selectedTest.key) ?? focusedIndex)
         : focusedIndex;
 
-      if (currentIdx < filtered.length - 1) {
+      if (currentIdx < orderedFiltered.length - 1) {
         const nextIdx = currentIdx + 1;
-        const nextTest = filtered[nextIdx];
+        const nextTest = orderedFiltered[nextIdx];
         ensureFileExpanded(nextTest.filePath);
         shouldScrollRef.current = true;
         setFocusedIndex(nextIdx);
@@ -225,7 +363,7 @@ export const TestList = memo(
         triggerEdgeShake("bottom");
       }
     }, [
-      filtered,
+      orderedFiltered,
       selectedTest,
       filteredIndexMap,
       focusedIndex,
@@ -236,22 +374,22 @@ export const TestList = memo(
     ]);
 
     const handlePrev = useCallback(() => {
-      if (filtered.length === 0) return;
+      if (orderedFiltered.length === 0) return;
       const currentIdx = selectedTest
         ? (filteredIndexMap.get(selectedTest.key) ?? focusedIndex)
         : focusedIndex;
 
       if (currentIdx > 0) {
         const prevIdx = currentIdx - 1;
-        const prevTest = filtered[prevIdx];
+        const prevTest = orderedFiltered[prevIdx];
         ensureFileExpanded(prevTest.filePath);
         shouldScrollRef.current = true;
         setFocusedIndex(prevIdx);
         if (open || selectedTest) {
           handleTestClick(prevTest);
         }
-      } else if (currentIdx === -1 && filtered.length > 0) {
-        const firstTest = filtered[0];
+      } else if (currentIdx === -1 && orderedFiltered.length > 0) {
+        const firstTest = orderedFiltered[0];
         ensureFileExpanded(firstTest.filePath);
         shouldScrollRef.current = true;
         setFocusedIndex(0);
@@ -262,7 +400,7 @@ export const TestList = memo(
         triggerEdgeShake("top");
       }
     }, [
-      filtered,
+      orderedFiltered,
       selectedTest,
       filteredIndexMap,
       focusedIndex,
@@ -292,6 +430,16 @@ export const TestList = memo(
           return;
         }
 
+        if (e.defaultPrevented) {
+          return;
+        }
+
+        // Ignore keyboard shortcuts when a nested modal (screenshot, video, drawer, command palette) is open above the sheet
+        const openDialogs = document.querySelectorAll('[role="dialog"][data-state="open"]').length;
+        if (openDialogs > (open ? 1 : 0)) {
+          return;
+        }
+
         const key = e.key.toLowerCase();
         // Support J / K, ArrowDown / ArrowUp, and Ctrl+J
         const isNext = (key === "j" || key === "arrowdown") && !e.metaKey && !e.altKey;
@@ -316,8 +464,8 @@ export const TestList = memo(
           handleNext();
         } else if (isPrev) {
           handlePrev();
-        } else if (isEnter && focusedIndex >= 0 && filtered[focusedIndex]) {
-          handleTestClick(filtered[focusedIndex]);
+        } else if (isEnter && focusedIndex >= 0 && orderedFiltered[focusedIndex]) {
+          handleTestClick(orderedFiltered[focusedIndex]);
         }
       };
 
@@ -329,7 +477,7 @@ export const TestList = memo(
       handleClose,
       open,
       focusedIndex,
-      filtered,
+      orderedFiltered,
       handleTestClick,
     ]);
 
@@ -338,62 +486,27 @@ export const TestList = memo(
      */
     const virtualData = useMemo(() => {
       const data: any[] = [];
-      Object.entries(tests.tests ?? {}).forEach(([filePath, suites]) => {
-        const testsInFile: TestResultItem[] = [];
-        Object.values(suites ?? {}).forEach((suiteData) => {
-          ensureArray(suiteData).forEach((t: TestResultItem) => {
-            if (filteredKeys.has(t.key)) {
-              testsInFile.push(t);
-            }
-          });
-        });
-
-        if (testsInFile.length === 0) return;
-
-        // Precompute counts for header to eliminate repeated calculations on scroll
-        const counts = { passed: 0, failed: 0, flaky: 0, skipped: 0 };
-        for (let i = 0; i < testsInFile.length; i++) {
-          const s = testsInFile[i].status;
-          if (s === "passed") counts.passed++;
-          else if (
-            s === "failed" ||
-            s === "timedOut" ||
-            s === "interrupted" ||
-            s === "expected" ||
-            s === "unexpected"
-          ) {
-            counts.failed++;
-          } else if (s === "flaky") {
-            counts.flaky++;
-          } else if (s === "skipped") {
-            counts.skipped++;
-          }
-        }
-
+      sortedGroups.forEach((group) => {
         data.push({
           type: "header",
-          filePath,
-          suites,
-          counts,
-          key: `header:${filePath}`,
+          filePath: group.filePath,
+          suites: group.suites,
+          counts: group.counts,
+          key: `header:${group.filePath}`,
         });
 
-        if (expandedFiles.has(filePath)) {
-          Object.entries(suites ?? {}).forEach(([suiteName, suiteData]) => {
-            ensureArray(suiteData).forEach((t: TestResultItem) => {
-              if (filteredKeys.has(t.key)) {
-                data.push({
-                  type: "test",
-                  test: { ...t, suite: suiteName },
-                  key: t.key,
-                });
-              }
+        if (expandedFiles.has(group.filePath)) {
+          group.testsInFile.forEach((t) => {
+            data.push({
+              type: "test",
+              test: t,
+              key: t.key,
             });
           });
         }
       });
       return data;
-    }, [tests.tests, expandedFiles, filteredKeys]);
+    }, [sortedGroups, expandedFiles]);
 
     const rowVirtualizer = useVirtualizer({
       count: virtualData.length,
@@ -408,14 +521,14 @@ export const TestList = memo(
     useEffect(() => {
       if (!shouldScrollRef.current) return;
       shouldScrollRef.current = false;
-      if (focusedIndex >= 0 && filtered[focusedIndex]) {
-        const testKey = filtered[focusedIndex].key;
+      if (focusedIndex >= 0 && orderedFiltered[focusedIndex]) {
+        const testKey = orderedFiltered[focusedIndex].key;
         const virtualIdx = virtualData.findIndex(item => item.key === testKey);
         if (virtualIdx !== -1) {
           rowVirtualizer.scrollToIndex(virtualIdx, { align: 'center', behavior: 'smooth' });
         }
       }
-    }, [focusedIndex, filtered, virtualData, rowVirtualizer]);
+    }, [focusedIndex, orderedFiltered, virtualData, rowVirtualizer]);
 
     // #12: Move native browser focus to the focused row element
     useEffect(() => {
@@ -435,29 +548,29 @@ export const TestList = memo(
     }) => {
       if (!counts) return null;
       return (
-        <div className="flex gap-1.5 text-[10px] font-semibold">
+        <div className="flex items-center gap-3 text-[11px] font-medium tabular-nums">
           {counts.passed > 0 && (
-            <span className="inline-flex items-center gap-1 text-emerald-500 bg-emerald-500/5 dark:bg-emerald-500/10 border border-emerald-500/10 dark:border-emerald-500/20 px-2 py-0.5 rounded-lg shadow-sm">
-              <span>{counts.passed}</span>
-              <span className="text-[8px] font-bold opacity-80">PASSED</span>
+            <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+              <span className="size-1.5 rounded-full bg-emerald-500" />
+              <span>{counts.passed} passed</span>
             </span>
           )}
           {counts.failed > 0 && (
-            <span className="inline-flex items-center gap-1 text-destructive bg-destructive/5 dark:bg-destructive/10 border border-destructive/10 dark:border-destructive/20 px-2 py-0.5 rounded-lg shadow-sm">
-              <span>{counts.failed}</span>
-              <span className="text-[8px] font-bold opacity-80">FAILED</span>
+            <span className="inline-flex items-center gap-1.5 text-destructive">
+              <span className="size-1.5 rounded-full bg-destructive" />
+              <span>{counts.failed} failed</span>
             </span>
           )}
           {counts.flaky > 0 && (
-            <span className="inline-flex items-center gap-1 text-amber-500 bg-amber-500/5 dark:bg-amber-500/10 border border-amber-500/10 dark:border-amber-500/20 px-2 py-0.5 rounded-lg shadow-sm">
-              <span>{counts.flaky}</span>
-              <span className="text-[8px] font-bold opacity-80">FLAKY</span>
+            <span className="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+              <span className="size-1.5 rounded-full bg-amber-500" />
+              <span>{counts.flaky} flaky</span>
             </span>
           )}
           {counts.skipped > 0 && (
-            <span className="inline-flex items-center gap-1 text-muted-foreground bg-muted border border-border/50 px-2 py-0.5 rounded-lg shadow-sm">
-              <span>{counts.skipped}</span>
-              <span className="text-[8px] font-bold opacity-80">SKIPPED</span>
+            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+              <span className="size-1.5 rounded-full bg-slate-400" />
+              <span>{counts.skipped} skipped</span>
             </span>
           )}
         </div>
@@ -486,10 +599,10 @@ export const TestList = memo(
           exit={{ y: -6, opacity: 0 }}
           transition={{ duration: 0.25, ease: "easeOut" }}
           className={cn(
-            "text-xs cursor-pointer transition-all duration-300 group rounded-xl border border-transparent p-3 my-1 hover:border-border/60 hover:bg-muted/40 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+            "text-xs cursor-pointer transition-colors group border-b border-border/30 py-3 pr-3 pl-4 h-full flex flex-col justify-center hover:bg-muted/40 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
             isFocused
-              ? "bg-primary/[0.06] dark:bg-primary/[0.1] border-primary/20 dark:border-primary/30 shadow-inner"
-              : "bg-card/30 dark:bg-card/10"
+              ? "border-l-2 border-l-primary bg-primary/[0.06] dark:bg-primary/[0.1]"
+              : "border-l-2 border-l-transparent"
           )}
           onClick={() => {
             setFocusedIndex(idx);
@@ -577,10 +690,10 @@ export const TestList = memo(
               allTests={flattened}
               onNext={handleNext}
               onPrevious={handlePrev}
-              hasNext={currentIndex < filtered.length - 1}
+              hasNext={currentIndex < orderedFiltered.length - 1}
               hasPrevious={currentIndex > 0}
               currentIndex={currentIndex}
-              totalTests={filtered.length}
+              totalTests={orderedFiltered.length}
             />
             <SheetDescription className="sr-only">
               Test Details
@@ -589,38 +702,82 @@ export const TestList = memo(
         </Sheet>
 
         {/* 🔍 Filter Bar & Actions */}
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex-1">
-            <FilterBar flattened={flattened} onFilter={setFiltered} />
-          </div>
-          <div className="flex gap-2 self-end sm:self-auto">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  onClick={() => setIsAllExpanded(!isAllExpanded)}
-                  className={cn(
-                    "p-2 rounded-lg transition-all border shadow-sm",
-                    isAllExpanded
-                      ? "bg-primary/10 text-primary border-primary/20 hover:bg-primary/20"
-                      : "bg-muted text-muted-foreground hover:bg-muted-foreground/10"
-                  )}
-                  aria-label={isAllExpanded ? "Collapse All" : "Expand All"}
+        <div className="mb-4 space-y-3">
+          <FilterBar
+            flattened={flattened}
+            onFilter={setFiltered}
+            onFilterActiveChange={setIsFilterActive}
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <p className="text-xs text-muted-foreground tabular-nums">
+              Showing{" "}
+              <span className="font-semibold text-foreground">
+                {orderedFiltered.length}
+              </span>{" "}
+              of{" "}
+              <span className="font-semibold text-foreground">
+                {flattened.length}
+              </span>{" "}
+              tests
+            </p>
+
+            <div className="flex items-center gap-2">
+              <Select
+                value={sortOrder}
+                onValueChange={(val) => setSortOrder(val as SortOrder)}
+              >
+                <SelectTrigger
+                  aria-label="Sort tests"
+                  className="h-8 w-[155px] rounded-lg border-border/40 bg-background/60 text-xs font-medium shadow-sm"
                 >
-                  {isAllExpanded ? (
-                    <ChevronsDownUp className="h-4 w-4" />
-                  ) : (
-                    <ChevronsUpDown className="h-4 w-4" />
-                  )}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>
-                {isAllExpanded ? "Collapse All" : "Expand All"}
-              </TooltipContent>
-            </Tooltip>
+                  <ArrowUpDown className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
+                  <SelectValue placeholder="Sort" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl">
+                  <SelectItem value="default" className="text-xs rounded-lg">
+                    Default order
+                  </SelectItem>
+                  <SelectItem value="slowest" className="text-xs rounded-lg">
+                    Slowest first
+                  </SelectItem>
+                  <SelectItem value="fastest" className="text-xs rounded-lg">
+                    Fastest first
+                  </SelectItem>
+                  <SelectItem value="failed" className="text-xs rounded-lg">
+                    Failed first
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    onClick={() => setIsAllExpanded(!isAllExpanded)}
+                    className={cn(
+                      "p-2 rounded-lg transition-all border shadow-sm",
+                      isAllExpanded
+                        ? "bg-primary/10 text-primary border-primary/20 hover:bg-primary/20"
+                        : "bg-muted text-muted-foreground hover:bg-muted-foreground/10"
+                    )}
+                    aria-label={isAllExpanded ? "Collapse All" : "Expand All"}
+                  >
+                    {isAllExpanded ? (
+                      <ChevronsDownUp className="h-4 w-4" />
+                    ) : (
+                      <ChevronsUpDown className="h-4 w-4" />
+                    )}
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {isAllExpanded ? "Collapse All" : "Expand All"}
+                </TooltipContent>
+              </Tooltip>
+            </div>
           </div>
         </div>
 
-        {filtered.length === 0 ? (
+        {orderedFiltered.length === 0 ? (
           <p className="text-center py-4 text-muted-foreground">
             No tests match the current filters
           </p>
@@ -640,7 +797,7 @@ export const TestList = memo(
               ref={parentRef}
               role="listbox"
               aria-label="Test list"
-              className="h-[calc(100vh-14rem)] overflow-auto rounded-2xl border border-border/40 bg-gradient-to-br from-card/30 to-card/10 dark:from-card/20 dark:to-card/5 p-2 custom-scrollbar shadow-sm"
+              className="h-[calc(100vh-14rem)] overflow-auto border-t border-border/40 custom-scrollbar"
             >
               <div
                 style={{
@@ -666,13 +823,12 @@ export const TestList = memo(
                         height: `${virtualItem.size}px`,
                         transform: `translateY(${virtualItem.start}px)`,
                       }}
-                      className="px-2 py-0.5"
                     >
                       {isHeader ? (
                         <div
                           className={cn(
-                            "border border-border/40 rounded-xl bg-gradient-to-r from-card/80 to-card/40 dark:from-card/30 dark:to-card/10 transition-all duration-300 cursor-pointer flex items-center justify-between py-2.5 px-4 h-full shadow-sm hover:border-border hover:from-card hover:to-card",
-                            expandedFiles.has(item.filePath) && "border-primary/20 dark:border-primary/10 bg-primary/[0.01] dark:bg-primary/[0.03] shadow-inner"
+                            "border-b border-border/40 bg-muted/35 transition-colors cursor-pointer flex items-center justify-between py-2.5 px-3 h-full hover:bg-muted/55",
+                            expandedFiles.has(item.filePath) && "bg-muted/50"
                           )}
                           onClick={() => toggleFile(item.filePath)}
                         >
@@ -696,7 +852,7 @@ export const TestList = memo(
                         </div>
                       ) : (
                         // #10: Pass test directly, no findIndex inside render
-                        <div className="pl-6 h-full">
+                        <div className="pl-5 h-full">
                           {renderTest(item.test)}
                         </div>
                       )}

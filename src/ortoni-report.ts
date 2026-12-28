@@ -20,7 +20,6 @@ import { TraceMode } from "playwright/types/test";
 
 export default class OrtoniReport implements Reporter {
   private testResultProcessor: TestResultProcessor;
-  private htmlGenerator: HTMLGenerator;
   private fileManager: FileManager;
   private serverManager: ServerManager;
   private results: TestResultData[] = [];
@@ -38,6 +37,8 @@ export default class OrtoniReport implements Reporter {
   private shouldGenerateReport: boolean = true;
   private showConsoleLogs: boolean | undefined = true;
   private skipTraceViewer: boolean = false;
+  private hasAnyTrace: boolean = false;
+  private pendingAttachments: Promise<void>[] = [];
   private shardConfig:
     | {
         total: number;
@@ -52,7 +53,6 @@ export default class OrtoniReport implements Reporter {
       ortoniConfig.filename || "ortoni-report.html"
     );
     this.dbManager = new DatabaseManager();
-    this.htmlGenerator = new HTMLGenerator(ortoniConfig, this.dbManager);
     this.fileManager = new FileManager(this.folderPath);
     this.serverManager = new ServerManager(ortoniConfig);
     this.testResultProcessor = new TestResultProcessor("");
@@ -68,11 +68,15 @@ export default class OrtoniReport implements Reporter {
     });
     this.reportsCount = config.reporter.length;
     this.results = [];
+    this.pendingAttachments = [];
+    this.hasAnyTrace = false;
     this.testResultProcessor = new TestResultProcessor(config.rootDir);
     this.fileManager.ensureReportDirectory();
-    await this.dbManager.initialize(
-      path.join(this.folderPath, "ortoni-data-history.sqlite")
-    );
+    if (this.ortoniConfig.saveHistory !== false) {
+      await this.dbManager.initialize(
+        path.join(this.folderPath, "ortoni-data-history.sqlite")
+      );
+    }
     this.shardConfig = config?.shard;
   }
 
@@ -87,11 +91,18 @@ export default class OrtoniReport implements Reporter {
   }
   onTestEnd(test: TestCase, result: TestResult) {
     try {
+      if (
+        !this.hasAnyTrace &&
+        result.attachments?.some((a) => a.name === "trace" && (a.path || a.body))
+      ) {
+        this.hasAnyTrace = true;
+      }
       const testResult = this.testResultProcessor.processTestResult(
         test,
         result,
         this.projectSet,
-        this.ortoniConfig
+        this.ortoniConfig,
+        this.pendingAttachments
       );
       this.results.push(testResult);
     } catch (error) {
@@ -112,7 +123,11 @@ export default class OrtoniReport implements Reporter {
   async onEnd(result: FullResult) {
     try {
       this.overAllStatus = result.status;
-      if (this.shouldGenerateReport) {
+      if (this.shouldGenerateReport || this.results.length > 0) {
+        this.shouldGenerateReport = true;
+        if (this.pendingAttachments.length > 0) {
+          await Promise.allSettled(this.pendingAttachments);
+        }
         const filteredResults = this.results.filter(
           (r) => r.status !== "skipped"
         );
@@ -129,8 +144,13 @@ export default class OrtoniReport implements Reporter {
             userConfig: {
               projectName: this.ortoniConfig.projectName,
               authorName: this.ortoniConfig.authorName,
+              testType: this.ortoniConfig.testType,
               type: this.ortoniConfig.testType,
               title: this.ortoniConfig.title,
+              saveHistory: this.ortoniConfig.saveHistory,
+              showProject: this.ortoniConfig.showProject,
+              logo: this.ortoniConfig.logo,
+              base64Image: this.ortoniConfig.base64Image,
             },
             userMeta: {
               meta: this.ortoniConfig.meta,
@@ -145,22 +165,28 @@ export default class OrtoniReport implements Reporter {
           this.shouldGenerateReport = false;
           return;
         }
-        const runId = await this.dbManager.saveTestRun();
-        if (runId !== null) {
-          await this.dbManager.saveTestResults(runId, this.results);
-          const finalReportData = await this.htmlGenerator.generateFinalReport(
-            filteredResults,
-            totalDuration,
-            this.results,
-            this.projectSet
-          );
-          this.outputPath = await this.fileManager.writeReportFile(
-            this.outputFilename,
-            finalReportData
-          );
-        } else {
-          console.error("Ortoni Report: Error saving test run to database");
+        if (this.ortoniConfig.saveHistory !== false) {
+          const runId = await this.dbManager.saveTestRun();
+          if (runId !== null) {
+            await this.dbManager.saveTestResults(runId, this.results);
+          } else {
+            console.error("Ortoni Report: Error saving test run to database");
+          }
         }
+        const generator = new HTMLGenerator(
+          this.ortoniConfig,
+          this.ortoniConfig.saveHistory !== false ? this.dbManager : undefined
+        );
+        const finalReportData = await generator.generateFinalReport(
+          filteredResults,
+          totalDuration,
+          this.results,
+          this.projectSet
+        );
+        this.outputPath = await this.fileManager.writeReportFile(
+          this.outputFilename,
+          finalReportData
+        );
       } else {
         console.error(
           "Ortoni Report: Report generation skipped due to error in Playwright worker!"
@@ -176,7 +202,9 @@ export default class OrtoniReport implements Reporter {
     try {
       await this.dbManager.close();
       if (this.shouldGenerateReport) {
-        this.fileManager.copyTraceViewerAssets(this.skipTraceViewer);
+        this.fileManager.copyTraceViewerAssets(
+          this.skipTraceViewer || !this.hasAnyTrace
+        );
         console.info(`Ortoni Report generated at ${this.outputPath}`);
         await this.serverManager.startServer(
           this.folderPath,

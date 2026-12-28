@@ -16,7 +16,7 @@
 #### 2. Data Visualization & Analytics
 
 - [x] **Heatmaps**: A "Test Reliability" heatmap showing which days/times the suite is most flaky. Integrated on the main dashboard.
-- **Trace Viewer Overlay**: Embed a "Quick Preview" of the Playwright Trace Viewer or a "Timeline View" of the test steps.
+- [x] **Trace Viewer Overlay**: Embed a "Quick Preview" of the Playwright Trace Viewer or a "Timeline View" of the test steps.
 
 #### 3. Performance & Scalability
 

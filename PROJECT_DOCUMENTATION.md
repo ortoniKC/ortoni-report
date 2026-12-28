@@ -49,12 +49,11 @@ src/                       # Playwright reporter & CLI (published to dist/)
 ├── ortoni-report.ts       # Main Playwright reporter class
 ├── mergeData.ts           # Logic for merging shard reports
 ├── helpers/               # Core business logic modules
-│   ├── databaseManager.ts # SQLite operations for history
+│   ├── databaseManager.ts # SQLite operations for history (WAL + batched queries)
 │   ├── fileManager.ts     # File I/O for reports/assets & safe JSON injection
 │   ├── HTMLGenerator.ts   # HTML report data generation
 │   ├── resultProcessor.ts # Test result parsing
 │   ├── serverManager.ts   # Express server management
-│   ├── markdownConverter.ts
 │   └── templateLoader.ts
 ├── types/                 # TypeScript interfaces
 │   ├── reporterConfig.ts  # Configuration options
@@ -159,6 +158,7 @@ const config: OrtoniReportConfig = {
   projectName: "My Project",
   base64Image: false,
   saveHistory: true,
+  showProject: false,
   meta: { Environment: "QA" },
 };
 
@@ -250,28 +250,25 @@ For parallel runs, Playwright shards produce JSON files. Use `merge-report` to c
 - `npm run build:reporter`: Build only the reporter and CLI bundles.
 - `npm run build:ui`: Typecheck and build only the React UI into `dist/index.html`.
 - `npm run dev:ui`: Start the Vite dev server using `ui/mockdata/noProject.json`.
-- `npm run tsc`: Typecheck the reporter (`src/`).
+- `npm run tsc`: Strict TypeScript typecheck for the reporter (`src/`).
 - `npm run tsc:ui`: Typecheck the React UI (`ui/`).
+- `npm run test`: Run both Node reporter unit tests and Vitest UI unit tests.
+- `npm run test:unit`: Run Node unit tests (`unit-tests/report.test.mjs`).
+- `npm run test:ui`: Run Vitest UI unit tests (`ui/`).
 - `npm run lint:ui`: Run ESLint on `ui/`.
 - `npm run release`: Publish to npm (`prepack` automatically runs `npm run build`).
 
 ## Testing
 
-### Test Files
+### Unit Tests
 
-- Recommend to have a sepearate project to create test
+- Located in `unit-tests/`: `report.test.mjs` (runs via `node:test`).
+- Run with: `npm run test:unit`.
+
+### Sample Playwright Specs
+
 - Located in `tests/`: `demo-todo-app.spec.ts`, `example.spec.ts`.
 - Run with Playwright: `npx playwright test`.
-
-### Validation
-
-- After changes, run tests to ensure reporter works.
-- Test sharding and merging manually.
-
-### Coverage
-
-- No explicit coverage tool mentioned; rely on Playwright's test runs.
-- Need to add unit testing
 
 ## Dependencies and Ecosystem
 
