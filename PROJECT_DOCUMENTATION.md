@@ -17,7 +17,7 @@
 
 - **Language**: TypeScript
 - **Build Tool**: tsup (for CJS/ESM bundles)
-- **UI**: [React + Shadcn UI](https://github.com/ortoniKC/ortoni-report-react) (for the HTML report interface)
+- **UI**: React + Shadcn UI in `ui/` (bundled into a single-file `dist/index.html` with Vite)
 - **Database**: SQLite (for history and analytics)
 - **Server**: Express (for local report serving)
 - **Dependencies**: Playwright, Commander (CLI), Express, SQLite3, etc.
@@ -30,28 +30,28 @@
 
 ## Architecture
 
-Ortoni Report operates as a Playwright custom reporter with additional CLI utilities. The architecture is modular, separating concerns into reporters, helpers, utilities, and types.
+Ortoni Report operates as a Playwright custom reporter with additional CLI utilities and a bundled React UI workspace. The architecture cleanly separates test-execution data collection (`src/`) from report presentation (`ui/`).
 
 ### High-Level Flow
 
 1. **Reporter Integration**: Hooks into Playwright's test lifecycle (onBegin, onTestEnd, onEnd, onExit).
 2. **Data Processing**: Processes test results, attachments (screenshots, videos, traces), and metadata.
-3. **Report Generation**: Generates HTML reports or shard JSON files.
+3. **Report Generation**: Prepares serialized JSON report data (or shard JSON files in shard mode) and injects it into the bundled `dist/index.html` template.
 4. **Persistence**: Optionally saves data to SQLite for history/analytics.
 5. **Serving**: Starts a local Express server to view reports.
-6. **UI**: UI is handled [here](https://github.com/ortoniKC/ortoni-report-react)
+6. **UI**: React UI source lives in `ui/` (private npm workspace `ortoni-report-ui`) and compiles via Vite + `vite-plugin-singlefile` directly into `dist/index.html`.
 
 ### Directory Structure
 
 ```
-src/
+src/                       # Playwright reporter & CLI (published to dist/)
 ├── cli.ts                 # CLI entry point (Commander.js commands)
 ├── ortoni-report.ts       # Main Playwright reporter class
 ├── mergeData.ts           # Logic for merging shard reports
 ├── helpers/               # Core business logic modules
 │   ├── databaseManager.ts # SQLite operations for history
-│   ├── fileManager.ts     # File I/O for reports/assets
-│   ├── HTMLGenerator.ts   # HTML report generation
+│   ├── fileManager.ts     # File I/O for reports/assets & safe JSON injection
+│   ├── HTMLGenerator.ts   # HTML report data generation
 │   ├── resultProcessor.ts # Test result parsing
 │   ├── serverManager.ts   # Express server management
 │   ├── markdownConverter.ts
@@ -63,8 +63,18 @@ src/
     ├── attachFiles.ts
     ├── expressServer.ts
     ├── groupProjects.ts
-    ├── utils.ts
-    └── ...
+    └── utils.ts
+
+ui/                        # React report UI workspace (builds to ../dist/index.html)
+├── index.html             # HTML template with __ORTONI_TEST_REPORTDATA__ placeholder
+├── mockdata/              # Sample report JSON for local UI development
+├── vite.config.ts         # Single-file build outputting ../dist/index.html
+└── src/
+    ├── main.tsx           # Reads embedded JSON (or mockdata in dev mode)
+    ├── App.tsx            # HashRouter routes (dashboard, tests, glance, analytics, screenshots)
+    ├── components/        # Dashboard, TestDetails, Charts, Common, Shadcn UI
+    ├── hooks/             # Report context, theme provider
+    └── lib/               # Types (OrtoniReportData.ts) and utilities
 ```
 
 ### Key Classes and Interfaces
@@ -229,16 +239,21 @@ For parallel runs, Playwright shards produce JSON files. Use `merge-report` to c
 
 ### Build Process
 
-- **TypeScript**: Compiled with `tsc` (config in tsconfig.json).
-- **Bundling**: tsup bundles to `dist/` (CJS and ESM).
-- **Entry Points**: `src/ortoni-report.ts` and `src/cli.ts`.
-- **Externals**: Playwright, SQLite, Express, etc., not bundled.
+- **Reporter**: tsup bundles `src/ortoni-report.ts` and `src/cli.ts` to `dist/` (CJS, ESM, and `.d.ts`).
+- **UI**: Vite (`ui/vite.config.ts`) bundles `ui/src/` with `vite-plugin-singlefile` directly into `dist/index.html`.
+- **Clean**: `npm run clean` clears `dist/` before each full build so no stale chunks remain.
+- **Externals**: Playwright, SQLite, Express, etc., are not bundled in the reporter; React UI packages live only in the private `ui/` workspace and are inlined into `dist/index.html` at build time.
 
 ### Scripts
 
-- `npm run tsc`: Type check.
-- `npm run build`: Full build.
-- `npm run release`: Publish to npm.
+- `npm run build`: Clean and build both the reporter (`dist/*.{js,mjs,d.ts}`) and the React UI (`dist/index.html`).
+- `npm run build:reporter`: Build only the reporter and CLI bundles.
+- `npm run build:ui`: Typecheck and build only the React UI into `dist/index.html`.
+- `npm run dev:ui`: Start the Vite dev server using `ui/mockdata/noProject.json`.
+- `npm run tsc`: Typecheck the reporter (`src/`).
+- `npm run tsc:ui`: Typecheck the React UI (`ui/`).
+- `npm run lint:ui`: Run ESLint on `ui/`.
+- `npm run release`: Publish to npm (`prepack` automatically runs `npm run build`).
 
 ## Testing
 

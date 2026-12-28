@@ -2,6 +2,7 @@
 node_modules
 screenshots
 src
+ui
 test-results
 .gitignore
 ortoni-report.html

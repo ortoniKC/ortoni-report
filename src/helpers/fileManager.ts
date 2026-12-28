@@ -18,12 +18,15 @@ export class FileManager {
 
   async writeReportFile(filename: string, data: unknown): Promise<string> {
     let html = await readBundledTemplate();
-    // let html = fs.readFileSync(templatePath, "utf-8");
     const reportJSON = JSON.stringify({
       data,
-    });
-    html = html.replace("__ORTONI_TEST_REPORTDATA__", reportJSON);
-    const outputPath = path.join(process.cwd(), this.folderPath, filename);
+    })
+      .replace(/</g, "\\u003c")
+      .replace(/\u2028/g, "\\u2028")
+      .replace(/\u2029/g, "\\u2029");
+    html = html.replace("__ORTONI_TEST_REPORTDATA__", () => reportJSON);
+    const outputPath = path.resolve(process.cwd(), this.folderPath, filename);
+    fs.mkdirSync(path.dirname(outputPath), { recursive: true });
     fs.writeFileSync(outputPath, html);
     return outputPath;
   }

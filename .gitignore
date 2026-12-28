@@ -11,3 +11,6 @@ dist/*.mjs
 dist/*d.mts
 *.tgz
 dist
+ui/node_modules
+ui/dist
+ortoni-report

@@ -2,9 +2,20 @@
   "name": "ortoni-report",
   "version": "4.10.0",
   "description": "Playwright Report By LetCode with Koushik",
+  "workspaces": [
+    "ui"
+  ],
   "scripts": {
-    "tsc": "tsc",
-    "build": "tsup",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
+    "tsc": "tsc --noEmit",
+    "tsc:ui": "npm run typecheck -w ortoni-report-ui",
+    "build:reporter": "tsup",
+    "build:ui": "npm run build -w ortoni-report-ui",
+    "build": "npm run clean && npm run build:reporter && npm run build:ui",
+    "dev:ui": "npm run dev -w ortoni-report-ui",
+    "lint:ui": "npm run lint -w ortoni-report-ui",
+    "preview:ui": "npm run preview -w ortoni-report-ui",
+    "prepack": "npm run build",
     "release": "npm publish",
     "pack": "npm pack && node ./copy-build.mjs"
   },
@@ -14,8 +25,8 @@
   "files": [
     "dist/",
     "dist/index.html",
-    "README.md",
-    "CHANGELOG.md"
+    "readme.md",
+    "changelog.md"
   ],
   "repository": {
     "type": "git",
@@ -59,6 +70,10 @@
     ".": {
       "require": "./dist/ortoni-report.js",
       "import": "./dist/ortoni-report.mjs"
-    }
+    },
+    "./dist/index.html": "./dist/index.html"
+  },
+  "allowScripts": {
+    "sqlite3@5.1.7": true
   }
 }
