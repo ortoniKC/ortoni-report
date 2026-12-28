@@ -21,7 +21,7 @@ function getPackageVersion(): string {
       // ignore and try next candidate
     }
   }
-  return "4.10.1";
+  return "4.10.2";
 }
 
 program.version(getPackageVersion()).description("Ortoni Report - CLI");
