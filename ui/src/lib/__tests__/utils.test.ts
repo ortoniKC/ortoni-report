@@ -4,8 +4,10 @@ import {
   copyToClipboard,
   decodeHtmlEntities,
   ensureArray,
+  escapeHtml,
   formatDuration,
   formatIfJson,
+  formatRichTextHtml,
   renderSuiteWithoutProjects,
 } from "../utils";
 import type { TestResultItem } from "../types/OrtoniReportData";
@@ -102,5 +104,35 @@ describe("copyToClipboard", () => {
 
     copyToClipboard("npx playwright test");
     expect(writeText).toHaveBeenCalledWith("npx playwright test");
+  });
+});
+
+describe("escapeHtml", () => {
+  it("escapes all five HTML special characters", () => {
+    expect(escapeHtml(`<div a="1" b='2'>&</div>`)).toBe(
+      "&lt;div a=&quot;1&quot; b=&#039;2&#039;&gt;&amp;&lt;/div&gt;",
+    );
+  });
+});
+
+describe("formatRichTextHtml", () => {
+  it("keeps backend-escaped HTML tags and ANSI spans intact for non-JSON text", () => {
+    const input =
+      '<span style="color:#A00">Expected</span> &lt;div&gt;$&amp; $$&lt;/div&gt;&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;';
+    expect(formatRichTextHtml(input)).toBe(input);
+  });
+
+  it("pretty-prints HTML-escaped JSON objects while re-escaping HTML tags", () => {
+    const input =
+      "{&quot;msg&quot;:&quot;&lt;script&gt;alert(1)&lt;/script&gt;&quot;,&quot;n&quot;:1}";
+    expect(formatRichTextHtml(input)).toBe(
+      escapeHtml(
+        JSON.stringify({ msg: "<script>alert(1)</script>", n: 1 }, null, 2),
+      ),
+    );
+  });
+
+  it("returns empty string for empty input", () => {
+    expect(formatRichTextHtml("")).toBe("");
   });
 });

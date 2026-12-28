@@ -18,10 +18,9 @@ export function AnnotationItem({
       {description && (
         <div className="flex flex-col gap-1">
           <span className="text-xs text-muted-foreground">Description:</span>
-          <pre
-            className="text-muted-foreground whitespace-pre-wrap font-mono text-xs bg-muted/40 p-2 rounded"
-            dangerouslySetInnerHTML={{ __html: formattedDescription }}
-          />
+          <pre className="text-muted-foreground whitespace-pre-wrap font-mono text-xs bg-muted/40 p-2 rounded">
+            {formattedDescription}
+          </pre>
         </div>
       )}
     </div>

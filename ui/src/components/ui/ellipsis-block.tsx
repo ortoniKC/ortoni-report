@@ -1,6 +1,6 @@
 "use client";
 
-import { copyToClipboard, decodeHtmlEntities, formatIfJson } from "@/lib/utils";
+import { copyToClipboard, formatRichTextHtml } from "@/lib/utils";
 import { motion } from "framer-motion";
 import { Clipboard, ClipboardCheck } from "lucide-react";
 import { memo, useEffect, useRef, useState } from "react";
@@ -46,11 +46,7 @@ export const EllipsisBlock = memo(
       ),
     };
 
-    const renderError = (err: string) => {
-      const decoded = decodeHtmlEntities(err);
-      const formatted = formatIfJson(decoded);
-      return formatted;
-    };
+    const renderError = (err: string) => formatRichTextHtml(err);
 
     return (
       <div className="relative w-full max-w-5xl rounded-xl p-0.5">

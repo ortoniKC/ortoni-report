@@ -79,6 +79,15 @@ export function decodeHtmlEntities(input: string): string {
     .replace(/&amp;/g, "&");
 }
 
+export function escapeHtml(input: string): string {
+  return input
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
 /**
  * Try to parse a string as JSON and return pretty-printed JSON if successful.
  * Otherwise, return the original string.
@@ -92,6 +101,25 @@ export function formatIfJson(input: string): string {
     }
   } catch (e) {
     // Not a valid JSON or not a single JSON object, keep original
+  }
+  return input;
+}
+
+/**
+ * Safely prepare backend-escaped HTML/ANSI strings for dangerouslySetInnerHTML.
+ * Pretty-prints valid JSON payloads (re-escaping HTML), and leaves non-JSON
+ * strings as-is so escaped HTML tags stay literal while ANSI spans keep working.
+ */
+export function formatRichTextHtml(input: string): string {
+  if (!input) return "";
+  const decoded = decodeHtmlEntities(input);
+  try {
+    const parsed = JSON.parse(decoded);
+    if (typeof parsed === "object" && parsed !== null) {
+      return escapeHtml(JSON.stringify(parsed, null, 2));
+    }
+  } catch {
+    // Not JSON: preserve original backend-escaped HTML / ANSI markup
   }
   return input;
 }

@@ -5,7 +5,7 @@ import { TabsContent } from "@/components/ui/tabs";
 import type { TestResultItem } from "@/lib/types/OrtoniReportData";
 import { Badge } from "@/components/ui/badge";
 import { StatusDot } from "./TestAccordion";
-import { formatDuration, decodeHtmlEntities, formatIfJson } from "@/lib/utils";
+import { formatDuration, decodeHtmlEntities, formatIfJson, formatRichTextHtml } from "@/lib/utils";
 import { Camera, ScrollText, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
@@ -109,7 +109,7 @@ export function RetryTab({
               <div
                 key={i}
                 dangerouslySetInnerHTML={{
-                  __html: formatIfJson(decodeHtmlEntities(e)),
+                  __html: formatRichTextHtml(e),
                 }}
               />
             ))}

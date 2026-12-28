@@ -7,7 +7,7 @@ import { EllipsisBlock } from "@/components/ui/ellipsis-block";
 import { TabsContent } from "@/components/ui/tabs";
 import type { Steps, TestStatus } from "@/lib/types/OrtoniReportData";
 import { StatusPill } from "../common/statuspill";
-import { cn, decodeHtmlEntities, formatIfJson } from "@/lib/utils";
+import { cn, formatRichTextHtml } from "@/lib/utils";
 import { StepTimeline } from "./StepTimeline";
 
 type StepsViewMode = "list" | "timeline";
@@ -100,7 +100,7 @@ function StepItem({
               <pre
                 className="text-sm text-foreground/80 dark:text-muted-foreground whitespace-pre-wrap font-mono p-2 bg-muted/30 dark:bg-muted/10 rounded mt-1 border border-border/40"
                 dangerouslySetInnerHTML={{
-                  __html: formatIfJson(decodeHtmlEntities(s.snippet)),
+                  __html: formatRichTextHtml(s.snippet),
                 }}
               />
             )}
