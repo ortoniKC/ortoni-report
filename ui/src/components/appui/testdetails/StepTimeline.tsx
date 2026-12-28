@@ -20,7 +20,6 @@ import {
 import type { Steps, TestStatus } from "@/lib/types/OrtoniReportData";
 import {
   cn,
-  decodeHtmlEntities,
   formatDuration,
   formatIfJson,
 } from "@/lib/utils";
@@ -350,7 +349,7 @@ function TimelineRow({
             <pre
               className="text-xs text-foreground/85 dark:text-muted-foreground whitespace-pre-wrap font-mono p-2.5 bg-background/80 rounded border border-destructive/30 overflow-x-auto"
               dangerouslySetInnerHTML={{
-                __html: formatIfJson(decodeHtmlEntities(node.step.snippet)),
+                __html: formatIfJson(node.step.snippet),
               }}
             />
           )}

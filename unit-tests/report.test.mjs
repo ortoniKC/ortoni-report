@@ -245,7 +245,7 @@ test("HTMLGenerator aggregates counts, deduplicates retries, and fetches batched
     assert.equal(report.summary.overAllResult.skip, 1);
     assert.equal(report.summary.overAllResult.retry, 1);
     assert.equal(report.summary.successRate, "100.00");
-    assert.equal(report.testResult.testHistories.length, 3);
+    assert.equal(report.testResult.testHistories.length, 2);
     assert.equal(report.testResult.testHistories[0].history.length, 2);
   } finally {
     await db.close();
@@ -321,3 +321,95 @@ test("mergeAllData preserves testType, normalizes .html, and closes DB", async (
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("isBlockedReportAsset blocks internal sqlite and shard files", () => {
+  const { isBlockedReportAsset } = loadTsModule("src/utils/expressServer.ts");
+  assert.equal(isBlockedReportAsset("/ortoni-data-history.sqlite"), true);
+  assert.equal(isBlockedReportAsset("/ortoni-data-history.sqlite-wal"), true);
+  assert.equal(isBlockedReportAsset("/ortoni-data-history.sqlite-shm"), true);
+  assert.equal(isBlockedReportAsset("/ortoni-shard-1-of-4.json"), true);
+  assert.equal(isBlockedReportAsset("/nested/my%20db.sqlite"), true);
+  assert.equal(isBlockedReportAsset("/ortoni-report.html"), false);
+  assert.equal(isBlockedReportAsset("/ortoni-data/attachments/test.png"), false);
+  assert.equal(isBlockedReportAsset("/trace/index.html"), false);
+});
+
+test("HTMLGenerator deduplicates testHistories entries across retries", async () => {
+  const { HTMLGenerator } = loadTsModule("src/helpers/HTMLGenerator.ts");
+  let requestedIds = [];
+  const fakeDb = {
+    async getTestHistories(ids) {
+      requestedIds = ids;
+      const map = new Map();
+      for (const id of ids) {
+        map.set(id, [{ status: "passed", duration: 10, run_date: "2026-01-01T00:00:00.000Z" }]);
+      }
+      return map;
+    },
+  };
+  const generator = new HTMLGenerator({ title: "Dedup" }, fakeDb);
+  const attempts = [
+    {
+      key: "k1",
+      filePath: "login.spec.ts",
+      projectName: "chromium",
+      suite: "Auth",
+      title: "logs in",
+      status: "failed",
+      retryAttemptCount: 0,
+      duration: 50,
+      testTags: [],
+    },
+    {
+      key: "k1",
+      filePath: "login.spec.ts",
+      projectName: "chromium",
+      suite: "Auth",
+      title: "logs in",
+      status: "flaky",
+      retryAttemptCount: 1,
+      duration: 40,
+      testTags: [],
+    },
+  ];
+  const report = await generator.generateFinalReport(
+    attempts,
+    90,
+    attempts,
+    new Set(["chromium"])
+  );
+  assert.deepEqual(requestedIds, ["login.spec.ts:chromium:logs in"]);
+  assert.equal(report.testResult.testHistories.length, 1);
+  assert.equal(report.testResult.testHistories[0].testId, "login.spec.ts:chromium:logs in");
+});
+
+test("DatabaseManager.pruneHistory enforces maxRuns while staying unlimited by default", async () => {
+  const { DatabaseManager } = loadTsModule("src/helpers/databaseManager.ts");
+  const db = new DatabaseManager();
+  await db.initialize(":memory:");
+  try {
+    for (let i = 0; i < 4; i++) {
+      const runId = await db.saveTestRun();
+      await db.saveTestResults(runId, [
+        {
+          filePath: "a.spec.ts",
+          projectName: "chromium",
+          title: "test 1",
+          status: "passed",
+          duration: 100 + i,
+        },
+      ]);
+    }
+    assert.equal(await db.pruneHistory(undefined), 0);
+    assert.equal((await db.getSummaryData()).totalRuns, 4);
+
+    const deleted = await db.pruneHistory({ maxRuns: 2 });
+    assert.equal(deleted, 2);
+    const summary = await db.getSummaryData();
+    assert.equal(summary.totalRuns, 2);
+    assert.equal(summary.totalTests, 2);
+  } finally {
+    await db.close();
+  }
+});
+

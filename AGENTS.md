@@ -34,8 +34,8 @@ src/
 │   └── serverManager.ts      # Conditionally starts Express server on onExit
 └── utils/
     ├── attachFiles.ts        # Async attachment copying/encoding & markdown->HTML via marked
-    ├── groupProjects.ts      # Groups results by filePath -> suite -> (optional projectName)
-    ├── expressServer.ts      # Express static server + OS browser launcher
+    ├── groupProjects.ts      # Groups results by filePath -> suite
+    ├── expressServer.ts      # Express static server (127.0.0.1 default, blocks sqlite/shards) + OS browser launcher
     └── utils.ts              # Path normalization, HTML escaping, date formatting, suite extraction
 ```
 
@@ -44,7 +44,7 @@ src/
 2. **`onTestEnd`**: `TestResultProcessor.processTestResult` converts each test into `TestResultData` and calls `attachFiles` to copy/encode attachments into `<folderPath>/ortoni-data/attachments/<testId>/retry-<n>/`.
 3. **`onEnd`**:
    - **Shard mode** (`shard.total > 1`): Writes `ortoni-shard-<current>-of-<total>.json` and skips HTML/DB generation.
-   - **Standard mode**: Saves run & results to SQLite, builds report JSON via `HTMLGenerator.generateFinalReport`, and writes `<folderPath>/<filename>` via `FileManager.writeReportFile`.
+   - **Standard mode**: Saves run & results to SQLite (with optional `historyRetention` pruning), builds report JSON via `HTMLGenerator.generateFinalReport`, and writes `<folderPath>/<filename>` via `FileManager.writeReportFile`.
 4. **`onExit`**: Closes SQLite (`dbManager.close()`), copies Playwright `traceViewer` assets into `<folderPath>/trace` (unless skipped), and optionally starts Express (`ServerManager.startServer`).
 
 ---
@@ -61,7 +61,7 @@ src/
 | `npm run test` | Run all unit tests | Runs both `test:unit` (Node) and `test:ui` (Vitest). |
 | `npm run test:unit` | Run `node:test` unit suite | Runs `unit-tests/*.test.mjs` with `NODE_PATH=./node_modules`. |
 | `npm run test:ui` | Run Vitest unit suite in `ui/` | Runs `vitest run` in `ortoni-report-ui`. |
-| `npm run pack` | `npm pack && node ./copy-build.mjs` | Target defaults to `/Volumes/Koushik/GitHub/pw-test`, overridable via `ORTONI_PACK_TARGET` or CLI arg. |
+| `npm run pack` | `npm pack && node ./copy-build.mjs` | Target defaults to `/Users/letcode/Documents/GitHub/pw-test`, overridable via `ORTONI_PACK_TARGET` or CLI arg. |
 | `npx playwright test` | Run sample Playwright specs in `tests/` | Uses `./src/ortoni-report.ts` directly in `playwright.config.ts`. |
 
 > [!IMPORTANT]
@@ -69,55 +69,35 @@ src/
 
 ---
 
-## 4. Troubleshooting Guide (Known Issues & Root Causes)
+## 4. Troubleshooting Guide
 
-### A. `ortoni-report template not found`
+### `ortoni-report template not found`
 - **Cause**: `dist/index.html` is missing from `dist/` or `node_modules/ortoni-report/dist/index.html`.
 - **Where**: `src/helpers/templateLoader.ts` (`readBundledTemplate`).
-- **Fix**: Ensure `dist/index.html` from `ortoni-report-react` is placed in `dist/index.html` before running or publishing.
+- **Fix**: Run `npm run build:ui` (or `npm run build`) to emit `dist/index.html` before running or publishing.
 
-### B. `merge-report` CLI hangs, loses `testType`, omits `.html`, or misses Trace Viewer
-- **Causes in `src/mergeData.ts`**:
-  1. **SQLite handle leak**: `dbManager.initialize()` is called (line 175), but `dbManager.close()` is never called after `HTMLGenerator.generateFinalReport` completes.
-  2. **`testType` dropped**: `src/ortoni-report.ts` (line 132) writes `userConfig.type`, whereas `HTMLGenerator` (line 191) reads `ortoniConfig.testType`.
-  3. **`saveHistory` not serialized**: `mergeData.ts` (line 163) checks `mergedUserConfig.saveHistory`, but `ortoni-report.ts` (lines 129–134) does not include `saveHistory` in `shardData.userConfig`.
-  4. **Filename extension**: `mergeData.ts` (line 217) does not call `ensureHtmlExtension()` on `options.file`.
-  5. **Trace assets missing**: `mergeData.ts` never calls `fileManager.copyTraceViewerAssets()`.
-  6. **Unawaited `writeReportFile`**: `mergeData.ts` (line 218) assigns the Promise without `await` and awaits it only inside `console.log` (line 224).
-
-### C. Corrupted HTML / Broken JSON in Generated Report
-- **Causes**:
-  1. `FileManager.writeReportFile` (`src/helpers/fileManager.ts:25`) uses `html.replace("__ORTONI_TEST_REPORTDATA__", reportJSON)`.
-     - If test logs/errors contain `</script>`, it prematurely closes the script tag.
-     - If logs contain `$&`, `$'`, `` $` ``, or `$1`, `String.prototype.replace` interprets them as replacement patterns!
-     - **Fix**: Escape `<` as `\u003c` in the JSON string and pass a replacer function `() => safeReportJSON`.
-  2. `escapeHtml` (`src/utils/utils.ts:46`) has regex `/[&<"']/g`, omitting `>` even though `>` is in `escapeMap`.
-
-### D. `Cannot read properties of undefined (reading 'replace')` in `onTestEnd`
-- **Cause**: `TestResultProcessor.processTestResult` (`src/helpers/resultProcessor.ts:25-31`) directly accesses `test.titlePath()[1]`, `[2]`, and `[3]` (calling `.replace(...)` on `[3]`). Tests without a `describe` block or unusual `titlePath()` structures can yield `undefined`.
-- **Fix**: Guard `titlePath()` lookups with fallbacks (e.g., `test.titlePath()[3] ?? ""`).
-
-### E. Port Already in Use (`EADDRINUSE`)
-- **Cause**: `src/utils/expressServer.ts` (lines 38–46) logs `"Trying a different port..."` on `EADDRINUSE`, but does not actually retry on another port.
-
-### F. Empty Markdown Attachment HTML
-- **Cause**: `src/utils/attachFiles.ts` (`handleAttachment`, lines 142–148) calls `convertMarkdownToHtml(fullPath, htmlPath)` even if `attachmentPath` was undefined (e.g., body-only attachment), producing an empty `.html` file.
+### Previously Resolved Issues
+- `merge-report` DB close leak, `testType` forwarding, `saveHistory` serialization, `.html` extension handling, trace asset copying, and awaited `writeReportFile` are resolved in `src/ortoni-report.ts` and `src/mergeData.ts`.
+- `writeReportFile` script-tag/replacement-pattern escaping (`\u003c` and replacer function) and `escapeHtml` `>` escaping are resolved in `src/helpers/fileManager.ts` and `src/utils/utils.ts`.
+- `titlePath()[3]` fallback guarding is resolved in `src/helpers/resultProcessor.ts`.
+- `EADDRINUSE` port retry is resolved in `src/utils/expressServer.ts` (now defaults to `127.0.0.1` with optional `--host` and blocks `.sqlite` / shard JSON static serving).
+- Body-only markdown attachment conversion is resolved in `src/utils/attachFiles.ts`.
 
 ---
 
 ## 5. Remaining Future Enhancements
 
-- **SQLite Retention / Pruning**: Add configurable run-history retention (e.g. max runs or max age) so `ortoni-data-history.sqlite` does not grow unbounded.
 - **Large-Suite Payload Splitting**: Optionally externalize heavy `testResult` / `testHistories` JSON from inline HTML when reports exceed a size threshold.
-- **GitHub Actions CI**: Add `.github/workflows/ci.yml` to run `npm run tsc`, `npm run build`, and `npm run test:unit` on PRs.
 - **End-to-End Reporter Tests**: Add automated Playwright integration tests covering real HTML generation (with `dist/index.html`) and CLI `merge-report`.
+- **Sharding & Path Hardening**: Relative path preservation in `normalizeFilePath`, retry deduplication before SQLite writes, and `merge-report --save-history` default behavior.
 
 ---
 
 ## 6. Agent Working Guidelines
 
-- **Preserve the Report JSON Schema**: `HTMLGenerator.prepareReportData` (`src/helpers/HTMLGenerator.ts:167-203`) defines the exact JSON contract consumed by `ortoni-report-react`. Do not rename or remove top-level keys (`summary`, `testResult`, `userConfig`, `userMeta`, `preferences`, `analytics`) without coordinating with the React UI.
+- **Preserve the Report JSON Schema**: `HTMLGenerator.prepareReportData` (`src/helpers/HTMLGenerator.ts`) defines the JSON contract consumed by the merged `ui/` workspace (`ortoni-report-ui`). Do not rename or remove top-level keys (`summary`, `testResult`, `userConfig`, `userMeta`, `preferences`, `analytics`) without coordinating with `ui/`.
 - **Verify changes with**:
-  - `npm run tsc`
+  - `npm run tsc && npm run tsc:ui`
   - `npm run build`
-  - Note: If `node_modules` is absent, run `npm install` first; if `dist/index.html` is absent, full end-to-end report generation cannot complete without the built UI template.
+  - `npm run test`
+

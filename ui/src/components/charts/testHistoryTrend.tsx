@@ -50,7 +50,7 @@ export const TestHistoryTrendChart = memo(
         hour: "2-digit",
         minute: "2-digit",
       }),
-      duration: Math.round(item.duration / 1000),
+      duration: Number((item.duration / 1000).toFixed(2)),
       statusValue: item.status === "passed" ? 1 : 0,
       status: item.status,
       run_date: item.run_date,
@@ -185,7 +185,7 @@ export const TestHistoryTrendChart = memo(
                     );
                   }}
                   isAnimationActive={true}
-                  name=" seconds"
+                  name="duration"
                 />
               </LineChart>
             </ChartContainer>

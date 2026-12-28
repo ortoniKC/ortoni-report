@@ -88,8 +88,16 @@ export const ErrorAnalysis = memo(({ testResult }: ErrorAnalysisProps) => {
                                             {group.tests.map((test) => (
                                                 <motion.div
                                                     key={test.key}
-                                                    className="flex items-start gap-2.5 p-2 rounded-lg text-[11px] hover:bg-muted/50 transition-colors cursor-pointer group min-w-0 w-full overflow-hidden"
-                                                    onClick={() => navigate(`/tests?id=${test.key}`)}
+                                                    role="button"
+                                                    tabIndex={0}
+                                                    className="flex items-start gap-2.5 p-2 rounded-lg text-[11px] hover:bg-muted/50 transition-colors cursor-pointer group min-w-0 w-full overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                    onClick={() => navigate(`/tests?id=${encodeURIComponent(test.key)}`)}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === "Enter" || e.key === " ") {
+                                                            e.preventDefault();
+                                                            navigate(`/tests?id=${encodeURIComponent(test.key)}`);
+                                                        }
+                                                    }}
                                                 >
                                                     <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-muted/60 group-hover:bg-background transition-colors">
                                                         <TestTube2 className="h-3 w-3 text-muted-foreground group-hover:text-foreground transition-colors" />

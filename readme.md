@@ -93,7 +93,7 @@ A comprehensive and visually appealing HTML report generator tailored for Playwr
 - **CLI**: Open reports anytime using built-in commands.
 - **Open Markdown**: View markdown and reuse it directly in AI prompts.
 - **Supports CI/CD**
-  - [Sample Jenkinsfile](Jenkinsfile.sample)
+  - [Sample Jenkinsfile](Jenkinsfile)
   - [GitHub Actions Example](https://github.com/ortoniKC/pw-test)
 
 ---
@@ -152,6 +152,7 @@ Starts a local Express server and serves the generated report.
 - `-d, --dir <path>` → Report folder (default: `ortoni-report`)
 - `-f, --file <filename>` → Report filename (default: `ortoni-report.html`)
 - `-p, --port <port>` → Server port (default: `2004`)
+- `-H, --host <host>` → Host interface to bind (default: `127.0.0.1`)
 
 #### Example
 
@@ -173,6 +174,7 @@ Merges multiple shard/parallel reports into a single consolidated report.
 
 - `-d, --dir <path>` → Folder containing shard reports
 - `-f, --file <filename>` → Output merged filename
+- `-s, --save-history` → Save merged results into SQLite history (default: `false`)
 
 #### Example
 
@@ -181,7 +183,7 @@ npx ortoni-report merge-report
 ```
 
 ```bash
-npx ortoni-report merge-report --dir my-folder --file final-report.html
+npx ortoni-report merge-report --dir my-folder --file final-report.html --save-history
 ```
 
 ---

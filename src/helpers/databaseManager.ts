@@ -73,6 +73,8 @@ export class DatabaseManager {
         CREATE INDEX IF NOT EXISTS idx_test_id ON test_results (test_id);
         CREATE INDEX IF NOT EXISTS idx_run_id ON test_results (run_id);
         CREATE INDEX IF NOT EXISTS idx_test_id_id ON test_results (test_id, id DESC);
+        CREATE INDEX IF NOT EXISTS idx_status_duration ON test_results (status, duration);
+        CREATE INDEX IF NOT EXISTS idx_test_id_status ON test_results (test_id, status);
       `);
     } catch (error) {
       console.error("OrtoniReport: Error creating indexes:", error);
@@ -246,6 +248,72 @@ export class DatabaseManager {
     } catch (error) {
       console.error("OrtoniReport: Error getting test history:", error);
       return [];
+    }
+  }
+
+  async pruneHistory(retention?: {
+    maxRuns?: number;
+    maxAgeDays?: number;
+  }): Promise<number> {
+    if (!this.db || !retention) return 0;
+
+    const { maxRuns, maxAgeDays } = retention;
+    const hasMaxRuns =
+      typeof maxRuns === "number" && Number.isFinite(maxRuns) && maxRuns > 0;
+    const hasMaxAgeDays =
+      typeof maxAgeDays === "number" &&
+      Number.isFinite(maxAgeDays) &&
+      maxAgeDays > 0;
+
+    if (!hasMaxRuns && !hasMaxAgeDays) return 0;
+
+    let deletedRuns = 0;
+    try {
+      await this.db.exec("BEGIN TRANSACTION;");
+
+      if (hasMaxAgeDays) {
+        const cutoffIso = new Date(
+          Date.now() - Math.floor(maxAgeDays) * 24 * 60 * 60 * 1000
+        ).toISOString();
+        const ageResult = await this.db.run(
+          `DELETE FROM test_runs WHERE run_date < ?`,
+          [cutoffIso]
+        );
+        deletedRuns += ageResult.changes ?? 0;
+      }
+
+      if (hasMaxRuns) {
+        const keepCount = Math.floor(maxRuns);
+        const countResult = await this.db.run(
+          `
+          DELETE FROM test_runs
+          WHERE id NOT IN (
+            SELECT id FROM test_runs
+            ORDER BY id DESC
+            LIMIT ?
+          )
+        `,
+          [keepCount]
+        );
+        deletedRuns += countResult.changes ?? 0;
+      }
+
+      if (deletedRuns > 0) {
+        await this.db.run(
+          `DELETE FROM test_results WHERE run_id NOT IN (SELECT id FROM test_runs)`
+        );
+      }
+
+      await this.db.exec("COMMIT;");
+      return deletedRuns;
+    } catch (error) {
+      try {
+        await this.db.exec("ROLLBACK;");
+      } catch {
+        // ignore rollback error if transaction wasn't active
+      }
+      console.error("OrtoniReport: Error pruning test history:", error);
+      return 0;
     }
   }
 

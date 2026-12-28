@@ -6,7 +6,9 @@ import { Search, Terminal, FileText, LayoutDashboard, BarChart3, ScanEye, Image 
 import {
     Dialog,
     DialogContent,
+    DialogDescription,
     DialogHeader,
+    DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useReport } from "@/hooks/use-report-context";
@@ -33,7 +35,7 @@ export function CommandPalette() {
     }, []);
 
     const flattenedTests = useMemo(() => {
-        if (!reportData) return [];
+        if (!open || !reportData) return [];
         const results: TestResultItem[] = [];
         Object.entries(reportData.data.testResult.tests ?? {}).forEach(([filePath, suites]) => {
             Object.entries(suites ?? {}).forEach(([suiteName, suiteData]) => {
@@ -42,32 +44,43 @@ export function CommandPalette() {
             });
         });
         return results;
-    }, [reportData]);
+    }, [open, reportData]);
 
     const filteredItems = useMemo(() => {
-        if (query.trim() === "") return [];
-        const q = query.toLowerCase();
+        const q = query.trim().toLowerCase();
 
-        // Pages
-        const pages = [
+        const allPages = [
             { id: 'p1', title: 'Dashboard', subtitle: "", icon: LayoutDashboard, action: () => navigate('/dashboard'), category: 'Navigation' },
             { id: 'p2', title: 'Tests', subtitle: "", icon: FileText, action: () => navigate('/tests'), category: 'Navigation' },
             { id: 'p3', title: 'Glance', subtitle: "", icon: ScanEye, action: () => navigate('/glance'), category: 'Navigation' },
             { id: 'p4', title: 'Analytics', subtitle: "", icon: BarChart3, action: () => navigate('/analytics'), category: 'Navigation' },
             { id: 'p5', title: 'Screenshots', subtitle: "", icon: ImageIcon, action: () => navigate('/screenshots'), category: 'Navigation' },
-        ].filter(p => p.title.toLowerCase().includes(q));
+        ];
 
-        // Tests
+        const pages = q === ""
+            ? allPages
+            : allPages.filter(p => p.title.toLowerCase().includes(q));
+
+        const matchesTest = (t: TestResultItem) => {
+            if (q === "") return true;
+            if (t.title.toLowerCase().includes(q)) return true;
+            if (t.filePath.toLowerCase().includes(q)) return true;
+            if (t.projectName?.toLowerCase().includes(q)) return true;
+            if (t.testTags?.some(tag => tag.toLowerCase().includes(q))) return true;
+            if (t.errors?.some(err => err.toLowerCase().includes(q))) return true;
+            return false;
+        };
+
         const tests = flattenedTests
-            .filter(t => t.title.toLowerCase().includes(q) || t.filePath.toLowerCase().includes(q))
-            .slice(0, 10)
+            .filter(matchesTest)
+            .slice(0, q === "" ? 5 : 10)
             .map(t => ({
                 id: t.key,
                 title: t.title,
                 subtitle: t.filePath,
                 icon: Terminal,
                 action: () => {
-                    navigate(`/tests?id=${t.key}`);
+                    navigate(`/tests?id=${encodeURIComponent(t.key)}`);
                     setOpen(false);
                 },
                 category: 'Tests'
@@ -115,10 +128,14 @@ export function CommandPalette() {
         }}>
             <DialogContent className="max-w-2xl p-0 overflow-hidden border-zinc-200 dark:border-zinc-800 shadow-2xl">
                 <DialogHeader className="p-4 border-b bg-muted/20">
+                    <DialogTitle className="sr-only">Command Palette</DialogTitle>
+                    <DialogDescription className="sr-only">
+                        Search tests, tags, errors, files, or navigate between report pages.
+                    </DialogDescription>
                     <div className="flex items-center gap-2">
                         <Search className="w-4 h-4 text-muted-foreground" />
                         <Input
-                            placeholder="Search tests, files, or navigation..."
+                            placeholder="Search tests, files, tags, errors, or navigation..."
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
                             className="border-none focus-visible:ring-0 text-lg p-0 h-auto bg-transparent shadow-none"

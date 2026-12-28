@@ -7,7 +7,7 @@ import { EllipsisBlock } from "@/components/ui/ellipsis-block";
 import { TabsContent } from "@/components/ui/tabs";
 import type { Steps, TestStatus } from "@/lib/types/OrtoniReportData";
 import { StatusPill } from "../common/statuspill";
-import { cn, decodeHtmlEntities, formatIfJson } from "@/lib/utils";
+import { cn, formatIfJson } from "@/lib/utils";
 import { StepTimeline } from "./StepTimeline";
 
 type StepsViewMode = "list" | "timeline";
@@ -80,6 +80,7 @@ function StepItem({
                   onClick={() => setExpanded((e) => !e)}
                   className="text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
                   aria-label={expanded ? "Collapse" : "Expand"}
+                  aria-expanded={expanded}
                 >
                   <ChevronRight
                     className={`size-3.5 transition-transform ${expanded ? "rotate-90" : ""}`}
@@ -100,7 +101,7 @@ function StepItem({
               <pre
                 className="text-sm text-foreground/80 dark:text-muted-foreground whitespace-pre-wrap font-mono p-2 bg-muted/30 dark:bg-muted/10 rounded mt-1 border border-border/40"
                 dangerouslySetInnerHTML={{
-                  __html: formatIfJson(decodeHtmlEntities(s.snippet)),
+                  __html: formatIfJson(s.snippet),
                 }}
               />
             )}

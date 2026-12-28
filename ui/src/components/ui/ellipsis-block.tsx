@@ -1,6 +1,6 @@
 "use client";
 
-import { copyToClipboard, decodeHtmlEntities, formatIfJson } from "@/lib/utils";
+import { copyToClipboard, formatIfJson } from "@/lib/utils";
 import { motion } from "framer-motion";
 import { Clipboard, ClipboardCheck } from "lucide-react";
 import { memo, useEffect, useRef, useState } from "react";
@@ -47,9 +47,7 @@ export const EllipsisBlock = memo(
     };
 
     const renderError = (err: string) => {
-      const decoded = decodeHtmlEntities(err);
-      const formatted = formatIfJson(decoded);
-      return formatted;
+      return formatIfJson(err);
     };
 
     return (

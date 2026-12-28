@@ -189,6 +189,8 @@ export function FilterBar({
           </Select>
           {project && (
             <motion.button
+              type="button"
+              aria-label="Clear project filter"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               className="h-8 w-8 inline-flex items-center justify-center rounded-xl bg-muted border border-border/40 text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
@@ -217,6 +219,8 @@ export function FilterBar({
           </Select>
           {tag && (
             <motion.button
+              type="button"
+              aria-label="Clear tag filter"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               className="h-8 w-8 inline-flex items-center justify-center rounded-xl bg-muted border border-border/40 text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
@@ -239,6 +243,8 @@ export function FilterBar({
         />
         {search && (
           <button
+            type="button"
+            aria-label="Clear search"
             onClick={() => setSearch("")}
             className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
           >

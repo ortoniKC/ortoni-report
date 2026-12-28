@@ -135,7 +135,7 @@ export class HTMLGenerator {
 
     const allTags = new Set<string>();
     let skippedTestsCount = 0;
-    const testIds: string[] = new Array(results.length);
+    const uniqueTestIds = new Set<string>();
     for (let i = 0; i < results.length; i++) {
       const result = results[i];
       if (result.status === "skipped") {
@@ -146,8 +146,9 @@ export class HTMLGenerator {
           allTags.add(tag);
         }
       }
-      testIds[i] = `${result.filePath}:${result.projectName}:${result.title}`;
+      uniqueTestIds.add(`${result.filePath}:${result.projectName}:${result.title}`);
     }
+    const testIds = Array.from(uniqueTestIds);
 
     const projectResults = this.calculateProjectResults(
       finalResults,

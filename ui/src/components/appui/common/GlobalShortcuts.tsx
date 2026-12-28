@@ -18,9 +18,19 @@ export function GlobalShortcuts() {
                 return;
             }
 
+            if (e.ctrlKey || e.metaKey || e.altKey) {
+                return;
+            }
+
             // 'T' key to toggle theme
             if (e.key.toLowerCase() === "t") {
-                setTheme(theme === "light" ? "dark" : "light");
+                const resolvedTheme =
+                    theme === "system"
+                        ? window.matchMedia("(prefers-color-scheme: dark)").matches
+                            ? "dark"
+                            : "light"
+                        : theme;
+                setTheme(resolvedTheme === "light" ? "dark" : "light");
             }
         };
 

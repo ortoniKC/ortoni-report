@@ -292,9 +292,18 @@ export const TestList = memo(
         if (targetTest && (!selectedTest || selectedTest.key !== id)) {
           setSelectedTest(targetTest);
           setOpen(true);
+          setExpandedFiles((prev) => {
+            if (prev.has(targetTest.filePath)) return prev;
+            const next = new Set(prev);
+            next.add(targetTest.filePath);
+            return next;
+          });
           // Use filtered index so J/K navigation stays in sync
           const idx = filteredIndexMap.get(id) ?? -1;
-          if (idx !== -1) setFocusedIndex(idx);
+          if (idx !== -1) {
+            shouldScrollRef.current = true;
+            setFocusedIndex(idx);
+          }
         }
       }
     }, [searchParams, flattened, selectedTest, filteredIndexMap]);
@@ -795,7 +804,7 @@ export const TestList = memo(
           >
             <div
               ref={parentRef}
-              role="listbox"
+              role="region"
               aria-label="Test list"
               className="h-[calc(100vh-14rem)] overflow-auto border-t border-border/40 custom-scrollbar"
             >
@@ -815,22 +824,32 @@ export const TestList = memo(
                   return (
                     <div
                       key={virtualItem.key}
+                      data-index={virtualItem.index}
+                      ref={rowVirtualizer.measureElement}
                       style={{
                         position: 'absolute',
                         top: 0,
                         left: 0,
                         width: '100%',
-                        height: `${virtualItem.size}px`,
                         transform: `translateY(${virtualItem.start}px)`,
                       }}
                     >
                       {isHeader ? (
                         <div
+                          role="button"
+                          tabIndex={0}
+                          aria-expanded={expandedFiles.has(item.filePath)}
                           className={cn(
-                            "border-b border-border/40 bg-muted/35 transition-colors cursor-pointer flex items-center justify-between py-2.5 px-3 h-full hover:bg-muted/55",
+                            "border-b border-border/40 bg-muted/35 transition-colors cursor-pointer flex items-center justify-between py-2.5 px-3 min-h-[52px] hover:bg-muted/55 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                             expandedFiles.has(item.filePath) && "bg-muted/50"
                           )}
                           onClick={() => toggleFile(item.filePath)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              toggleFile(item.filePath);
+                            }
+                          }}
                         >
                           <div className="flex flex-1 items-center justify-between min-w-0 mr-2">
                             <h3 className="text-left font-semibold text-[13.5px] truncate text-foreground/90 mr-4">
