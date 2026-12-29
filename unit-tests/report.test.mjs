@@ -327,6 +327,7 @@ test("isBlockedReportAsset blocks internal sqlite and shard files", () => {
   assert.equal(isBlockedReportAsset("/ortoni-data-history.sqlite"), true);
   assert.equal(isBlockedReportAsset("/ortoni-data-history.sqlite-wal"), true);
   assert.equal(isBlockedReportAsset("/ortoni-data-history.sqlite-shm"), true);
+  assert.equal(isBlockedReportAsset("/ortoni-data-history.sqlite-journal"), true);
   assert.equal(isBlockedReportAsset("/ortoni-shard-1-of-4.json"), true);
   assert.equal(isBlockedReportAsset("/nested/my%20db.sqlite"), true);
   assert.equal(isBlockedReportAsset("/ortoni-report.html"), false);
@@ -401,6 +402,7 @@ test("DatabaseManager.pruneHistory enforces maxRuns while staying unlimited by d
       ]);
     }
     assert.equal(await db.pruneHistory(undefined), 0);
+    assert.equal(await db.pruneHistory({ maxAgeDays: 0.5 }), 0);
     assert.equal((await db.getSummaryData()).totalRuns, 4);
 
     const deleted = await db.pruneHistory({ maxRuns: 2 });

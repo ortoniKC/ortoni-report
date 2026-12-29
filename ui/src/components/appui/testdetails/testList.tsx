@@ -601,8 +601,8 @@ export const TestList = memo(
           ref={isFocused ? focusedRowRef : null}
           // #12: Accessibility — native focus for keyboard users
           tabIndex={isFocused ? 0 : -1}
-          role="option"
-          aria-selected={isFocused}
+          role="button"
+          aria-current={isFocused ? "true" : undefined}
           initial={{ y: -6, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: -6, opacity: 0 }}
@@ -618,7 +618,8 @@ export const TestList = memo(
             handleTestClick(test);
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
               handleTestClick(test);
             }
           }}
