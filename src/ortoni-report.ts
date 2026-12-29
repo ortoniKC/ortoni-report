@@ -169,6 +169,11 @@ export default class OrtoniReport implements Reporter {
           const runId = await this.dbManager.saveTestRun();
           if (runId !== null) {
             await this.dbManager.saveTestResults(runId, this.results);
+            if (this.ortoniConfig.historyRetention) {
+              await this.dbManager.pruneHistory(
+                this.ortoniConfig.historyRetention
+              );
+            }
           } else {
             console.error("Ortoni Report: Error saving test run to database");
           }

@@ -63,6 +63,7 @@ export function ReliabilityHeatmap({ testHistories }: HeatmapProps) {
     };
 
     return (
+        <TooltipProvider>
         <Card className="overflow-hidden border-none bg-card/40 dark:bg-card/20 backdrop-blur-md">
             <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
@@ -75,16 +76,14 @@ export function ReliabilityHeatmap({ testHistories }: HeatmapProps) {
                             <CardDescription>Failure hotspots by day and hour</CardDescription>
                         </div>
                     </div>
-                    <TooltipProvider>
-                        <Tooltip>
-                            <TooltipTrigger>
-                                <Info className="h-4 w-4 text-muted-foreground" />
-                            </TooltipTrigger>
-                            <TooltipContent className="max-w-[250px]">
-                                <p>Shows where test failures are most frequent. Darker red indicates higher concentration of failures.</p>
-                            </TooltipContent>
-                        </Tooltip>
-                    </TooltipProvider>
+                    <Tooltip>
+                        <TooltipTrigger>
+                            <Info className="h-4 w-4 text-muted-foreground" />
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-[250px]">
+                            <p>Shows where test failures are most frequent. Darker red indicates higher concentration of failures.</p>
+                        </TooltipContent>
+                    </Tooltip>
                 </div>
             </CardHeader>
             <CardContent className="pt-4">
@@ -112,45 +111,43 @@ export function ReliabilityHeatmap({ testHistories }: HeatmapProps) {
                                             const failureRate = cell.total > 0 ? (cell.failed / cell.total * 100).toFixed(1) : 0;
 
                                             return (
-                                                <TooltipProvider key={hour}>
-                                                    <Tooltip>
-                                                        <TooltipTrigger asChild>
-                                                            <motion.div
-                                                                initial={{ opacity: 0, scale: 0.8 }}
-                                                                animate={{ opacity: 1, scale: 1 }}
-                                                                transition={{ delay: (dayIdx * 24 + hour) * 0.001 }}
-                                                                className={cn(
-                                                                    "h-6 flex-1 rounded-sm transition-all hover:ring-2 hover:ring-primary/50 cursor-crosshair",
-                                                                    getColor(cell.failed, cell.total)
-                                                                )}
-                                                            />
-                                                        </TooltipTrigger>
-                                                        <TooltipContent className="bg-popover border-border shadow-md">
-                                                            <div className="text-xs space-y-1.5 p-1">
-                                                                <p className="font-bold text-foreground">{DAYS[dayIdx]}, {hour}:00</p>
-                                                                <div className="flex justify-between gap-4">
-                                                                    <span className="text-muted-foreground">Total Runs</span>
-                                                                    <span className="font-mono font-bold text-foreground">{cell.total}</span>
-                                                                </div>
-                                                                <div className="flex justify-between gap-4">
-                                                                    <span className="text-red-500/80 dark:text-red-400 font-medium">Failures</span>
-                                                                    <span className="font-mono font-bold text-red-500 dark:text-red-400">{cell.failed}</span>
-                                                                </div>
-                                                                {cell.total > 0 && (
-                                                                    <div className="border-t border-border pt-1.5 mt-1.5 flex justify-between gap-4 items-center">
-                                                                        <span className="text-muted-foreground font-medium">Failure Rate</span>
-                                                                        <span className={cn(
-                                                                            "px-1.5 py-0.5 rounded text-[10px] font-bold",
-                                                                            cell.failed > 0 ? "bg-red-500/10 text-red-500" : "bg-emerald-500/10 text-emerald-500"
-                                                                        )}>
-                                                                            {failureRate}%
-                                                                        </span>
-                                                                    </div>
-                                                                )}
+                                                <Tooltip key={hour}>
+                                                    <TooltipTrigger asChild>
+                                                        <motion.div
+                                                            initial={{ opacity: 0, scale: 0.8 }}
+                                                            animate={{ opacity: 1, scale: 1 }}
+                                                            transition={{ delay: (dayIdx * 24 + hour) * 0.001 }}
+                                                            className={cn(
+                                                                "h-6 flex-1 rounded-sm transition-all hover:ring-2 hover:ring-primary/50 cursor-crosshair",
+                                                                getColor(cell.failed, cell.total)
+                                                            )}
+                                                        />
+                                                    </TooltipTrigger>
+                                                    <TooltipContent className="bg-popover border-border shadow-md">
+                                                        <div className="text-xs space-y-1.5 p-1">
+                                                            <p className="font-bold text-foreground">{DAYS[dayIdx]}, {hour}:00</p>
+                                                            <div className="flex justify-between gap-4">
+                                                                <span className="text-muted-foreground">Total Runs</span>
+                                                                <span className="font-mono font-bold text-foreground">{cell.total}</span>
                                                             </div>
-                                                        </TooltipContent>
-                                                    </Tooltip>
-                                                </TooltipProvider>
+                                                            <div className="flex justify-between gap-4">
+                                                                <span className="text-red-500/80 dark:text-red-400 font-medium">Failures</span>
+                                                                <span className="font-mono font-bold text-red-500 dark:text-red-400">{cell.failed}</span>
+                                                            </div>
+                                                            {cell.total > 0 && (
+                                                                <div className="border-t border-border pt-1.5 mt-1.5 flex justify-between gap-4 items-center">
+                                                                    <span className="text-muted-foreground font-medium">Failure Rate</span>
+                                                                    <span className={cn(
+                                                                        "px-1.5 py-0.5 rounded text-[10px] font-bold",
+                                                                        cell.failed > 0 ? "bg-red-500/10 text-red-500" : "bg-emerald-500/10 text-emerald-500"
+                                                                    )}>
+                                                                        {failureRate}%
+                                                                    </span>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </TooltipContent>
+                                                </Tooltip>
                                             );
                                         })}
                                     </div>
@@ -177,5 +174,6 @@ export function ReliabilityHeatmap({ testHistories }: HeatmapProps) {
                 </div>
             </CardContent>
         </Card>
+        </TooltipProvider>
     );
 }

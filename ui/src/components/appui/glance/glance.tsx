@@ -6,6 +6,7 @@ import {
   renderSuiteWithoutProjects,
 } from "@/lib/utils";
 import { memo, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { FilterBar } from "../common/filterBar";
 import { cn } from "@/lib/utils";
@@ -32,17 +33,19 @@ export const GlancePage = memo(
     showProject: Preferences;
   }) => {
     const { tests } = props;
+    const navigate = useNavigate();
 
-    // Flatten suites → tests
+    // Flatten suites → tests, preserving real suite names
     const flattened = useMemo(() => {
       const suites: SuiteData[] = Object.entries(tests).flatMap(
-        ([suiteName, suiteData]) => renderSuiteWithoutProjects(suiteName, suiteData),
+        ([filePath, suiteData]) =>
+          renderSuiteWithoutProjects(filePath, suiteData),
       );
 
       return suites.flatMap((suite) =>
         suite.tests.map((t) => ({
           ...t,
-          suite: suite.name,
+          suite: t.suite || suite.name,
         })),
       );
     }, [tests]);
@@ -68,10 +71,14 @@ export const GlancePage = memo(
       setPage(p);
     };
 
+    const openTest = (testKey: string) => {
+      navigate(`/tests?id=${encodeURIComponent(testKey)}`);
+    };
+
     return (
       <div className="flex flex-1 flex-col gap-2 p-2 pt-0 sm:gap-4 sm:p-4 overflow-hidden">
         <div className="min-h-[calc(100vh-4rem)] flex-1 rounded-lg p-3 sm:rounded-xl sm:p-4 md:p-6 overflow-hidden">
-          <div className="mx-auto max-w-6xl space-y-4 sm:space-y-6 ovefrflow-hidden h-full">
+          <div className="mx-auto max-w-6xl space-y-4 sm:space-y-6 overflow-hidden h-full">
             <div className="px-2 sm:px-0">
               <p className="text-3xl font-bold tracking-tight sm:text-3xl">
                 Test Glance
@@ -111,11 +118,20 @@ export const GlancePage = memo(
                           {currentPageData.map((r) => (
                             <motion.tr
                               key={r.key}
+                              role="link"
+                              tabIndex={0}
                               initial={{ opacity: 0, y: 6 }}
                               animate={{ opacity: 1, y: 0 }}
                               exit={{ opacity: 0, y: -6 }}
                               transition={{ duration: 0.2 }}
-                              className="group transition-colors hover:bg-muted/30"
+                              onClick={() => openTest(r.key)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  openTest(r.key);
+                                }
+                              }}
+                              className="group transition-colors hover:bg-muted/30 cursor-pointer focus:outline-none focus-visible:bg-muted/50"
                             >
                               <td
                                 className="px-3 py-2.5 truncate max-w-[240px]"

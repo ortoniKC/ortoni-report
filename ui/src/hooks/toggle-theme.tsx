@@ -5,8 +5,15 @@ import { Moon, Sun } from "lucide-react";
 export function ModeToggle() {
   const { theme, setTheme } = useTheme();
 
+  const resolvedTheme =
+    theme === "system" && typeof window !== "undefined"
+      ? window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light"
+      : theme;
+
   const toggleTheme = () => {
-    setTheme(theme === "light" ? "dark" : "light");
+    setTheme(resolvedTheme === "light" ? "dark" : "light");
   };
 
   return (
@@ -16,7 +23,7 @@ export function ModeToggle() {
       onClick={toggleTheme}
       className="rounded-full"
     >
-      {theme === "light" ? (
+      {resolvedTheme === "light" ? (
         <Sun className="h-4 w-4" />
       ) : (
         <Moon className="h-4 w-4" />

@@ -21,6 +21,7 @@ export const AnalyticsSummaryPage = memo(
         icon: TestTubes,
         color: "text-purple-500",
         bgColor: "bg-purple-500/10",
+        total: totalTests,
       },
       {
         title: "Passed",
@@ -28,6 +29,7 @@ export const AnalyticsSummaryPage = memo(
         icon: CheckCircle,
         color: "text-green-500",
         bgColor: "bg-green-500/10",
+        total: totalTests,
       },
       {
         title: "Failed",
@@ -35,6 +37,7 @@ export const AnalyticsSummaryPage = memo(
         icon: XCircle,
         color: "text-red-500",
         bgColor: "bg-red-500/10",
+        total: totalTests,
       },
       {
         title: "Pass Rate",
@@ -42,6 +45,7 @@ export const AnalyticsSummaryPage = memo(
         icon: PercentCircleIcon,
         color: "text-purple-500",
         bgColor: "bg-purple-500/10",
+        total: 100,
       },
     ];
 
@@ -54,7 +58,7 @@ export const AnalyticsSummaryPage = memo(
               key={result.title}
               stat={result}
               index={index}
-              total={index === 3 ? 100 : totalTests}
+              total={result.total}
             />
           ))}
       </div>

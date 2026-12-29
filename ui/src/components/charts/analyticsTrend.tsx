@@ -33,7 +33,7 @@ const chartConfig = {
   },
   avgDuration: {
     label: "Avg Duration",
-    color: "var(--chart-8)",
+    color: "var(--chart-3)",
   },
 } satisfies ChartConfig;
 

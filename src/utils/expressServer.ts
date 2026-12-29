@@ -2,34 +2,58 @@ import express from "express";
 import path from "path";
 import { spawn } from "child_process";
 
+const BLOCKED_STATIC_PATTERN =
+  /(?:^|\/)(?:[^/]+\.sqlite(?:-wal|-shm)?|ortoni-shard-\d+-of-\d+\.json)$/i;
+
+export function isBlockedReportAsset(requestPath: string): boolean {
+  let decoded = requestPath;
+  try {
+    decoded = decodeURIComponent(requestPath);
+  } catch {
+    return true;
+  }
+  return BLOCKED_STATIC_PATTERN.test(decoded);
+}
+
 export function startReportServer(
   reportFolder: string,
   reportFilename: string,
   port = 2004,
   open: string | undefined,
-  retriesRemaining = 10
+  retriesRemaining = 10,
+  host = "127.0.0.1"
 ) {
   const app = express();
+
+  app.use((req, res, next) => {
+    if (isBlockedReportAsset(req.path)) {
+      res.status(403).send("Forbidden");
+      return;
+    }
+    next();
+  });
+
   app.use(express.static(reportFolder, { index: false }));
 
   app.get("/", (_req, res) => {
-    try {
-      res.sendFile(path.resolve(reportFolder, reportFilename));
-    } catch (error) {
-      console.error("Ortoni Report: Error sending report file:", error);
-      res.status(500).send("Error loading report");
-    }
+    res.sendFile(path.resolve(reportFolder, reportFilename), (error) => {
+      if (error && !res.headersSent) {
+        console.error("Ortoni Report: Error sending report file:", error);
+        res.status(500).send("Error loading report");
+      }
+    });
   });
 
   try {
-    const server = app.listen(port, () => {
+    const server = app.listen(port, host, () => {
+      const displayHost = host === "127.0.0.1" ? "localhost" : host;
       console.log(
-        `Server is running at http://localhost:${port} \nPress Ctrl+C to stop.`
+        `Server is running at http://${displayHost}:${port} \nPress Ctrl+C to stop.`
       );
 
       if (open === "always" || open === "on-failure") {
         try {
-          openBrowser(`http://localhost:${port}`);
+          openBrowser(`http://${displayHost}:${port}`);
         } catch (error) {
           console.error("Ortoni Report: Error opening browser:", error);
         }
@@ -47,7 +71,8 @@ export function startReportServer(
           reportFilename,
           nextPort,
           open,
-          retriesRemaining - 1
+          retriesRemaining - 1,
+          host
         );
       } else {
         console.error("Ortoni Report: Server error:", error);

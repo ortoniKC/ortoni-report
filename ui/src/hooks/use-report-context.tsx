@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
 import type { ReportResponse } from "@/lib/types/OrtoniReportData";
 
 interface ReportContextType {
@@ -14,8 +14,9 @@ export function ReportProvider({
   children: ReactNode;
   reportData: ReportResponse;
 }) {
+  const value = useMemo(() => ({ reportData }), [reportData]);
   return (
-    <ReportContext.Provider value={{ reportData }}>
+    <ReportContext.Provider value={value}>
       {children}
     </ReportContext.Provider>
   );

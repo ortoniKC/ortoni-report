@@ -85,4 +85,13 @@ export interface OrtoniReportConfig {
    * @default false
    */
   showProject?: boolean;
+
+  /**
+   * Optional retention policy for pruning old SQLite history runs.
+   * Unlimited by default when omitted.
+   */
+  historyRetention?: {
+    maxRuns?: number;
+    maxAgeDays?: number;
+  };
 }

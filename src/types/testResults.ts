@@ -34,7 +34,7 @@ export interface TestResultData {
   screenshotPath?: string | null | undefined;
   screenshots?: string[];
   filePath: string;
-  filters: Set<string>;
+  filters?: Set<string>;
   tracePath?: string;
   videoPath?: string[];
   markdownPath?: string;

@@ -1,5 +1,5 @@
 node_modules
-screenshots
+/screenshots
 test-results
 .vscode
 ortoni-report.html

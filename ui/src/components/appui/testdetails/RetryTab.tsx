@@ -18,9 +18,9 @@ export function RetryTab({
   attempts: TestResultItem[];
   currentKey: string;
 }) {
-  // Sort attempts by key (assuming order of execution)
-  const sortedAttempts = [...attempts].sort((a, b) =>
-    a.key.localeCompare(b.key),
+  // Sort attempts numerically by retry attempt count
+  const sortedAttempts = [...attempts].sort(
+    (a, b) => (a.retryAttemptCount ?? 0) - (b.retryAttemptCount ?? 0),
   );
 
   const [compareIndices, setCompareIndices] = useState<[number, number]>(() => {
@@ -30,23 +30,34 @@ export function RetryTab({
     return [prev, last];
   });
 
+  const handleSelectAttempt = (index: number) => {
+    // Toggle selection for comparison
+    if (compareIndices.includes(index)) {
+      if (compareIndices[0] === index)
+        setCompareIndices([compareIndices[1], index]);
+      // Don't allow deselecting both
+    } else {
+      setCompareIndices([compareIndices[1], index]);
+    }
+  };
+
   const renderAttemptSummary = (test: TestResultItem, index: number) => (
     <div
       key={test.key}
+      role="button"
+      tabIndex={0}
+      aria-pressed={compareIndices.includes(index)}
       className={cn(
-        "p-3 rounded-lg transition-colors cursor-pointer relative",
+        "p-3 rounded-lg transition-colors cursor-pointer relative focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         compareIndices.includes(index)
           ? "bg-primary/10 border-l-2 border-l-primary"
           : "bg-muted/30 hover:bg-muted/50",
       )}
-      onClick={() => {
-        // Toggle selection for comparison
-        if (compareIndices.includes(index)) {
-          if (compareIndices[0] === index)
-            setCompareIndices([compareIndices[1], index]);
-          // Don't allow deselecting both
-        } else {
-          setCompareIndices([compareIndices[1], index]);
+      onClick={() => handleSelectAttempt(index)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handleSelectAttempt(index);
         }
       }}
     >
@@ -109,7 +120,7 @@ export function RetryTab({
               <div
                 key={i}
                 dangerouslySetInnerHTML={{
-                  __html: formatIfJson(decodeHtmlEntities(e)),
+                  __html: formatIfJson(e),
                 }}
               />
             ))}

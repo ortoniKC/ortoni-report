@@ -21,7 +21,7 @@ function getPackageVersion(): string {
       // ignore and try next candidate
     }
   }
-  return "4.10.0";
+  return "4.10.2";
 }
 
 program.version(getPackageVersion()).description("Ortoni Report - CLI");
@@ -40,6 +40,11 @@ program
     "ortoni-report.html"
   )
   .option("-p, --port <port>", "Port to run the server", "2004")
+  .option(
+    "-H, --host <host>",
+    "Host interface to bind the server to",
+    "127.0.0.1"
+  )
   .action((options) => {
     const projectRoot = process.cwd();
     const folderPath = path.resolve(projectRoot, options.dir);
@@ -52,7 +57,14 @@ program
       );
       process.exit(1);
     }
-    startReportServer(folderPath, path.basename(filePath), port, "always");
+    startReportServer(
+      folderPath,
+      path.basename(filePath),
+      port,
+      "always",
+      10,
+      options.host
+    );
   });
 
 program

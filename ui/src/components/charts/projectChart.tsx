@@ -26,16 +26,19 @@ export const ProjectChart = memo((props: { summary: Summary }) => {
     return null;
   }
 
-  const getRandomColor = () =>
-    `#${Math.floor(Math.random() * 16777215)
-      .toString(16)
-      .padStart(6, "0")}`;
+  const chartColors = [
+    "var(--chart-1)",
+    "var(--chart-2)",
+    "var(--chart-3)",
+    "var(--chart-4)",
+    "var(--chart-5)",
+  ];
 
   const chartData =
     stats?.projectNames?.map((name: string, idx: number) => ({
       browser: name,
       projects: stats.totalTests?.[idx] ?? 0,
-      fill: getRandomColor(),
+      fill: chartColors[idx % chartColors.length],
     })) ?? [];
   const dynamicChartConfig = Object.fromEntries(
     (stats?.projectNames ?? []).map((name: string) => [name, { label: name }])

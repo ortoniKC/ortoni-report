@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { ModeToggle } from "@/hooks/toggle-theme";
 import { AISettings } from "./AISettings";
+import pkg from "../../../../package.json";
 
 const menuItems = [
   { title: "Dashboard", icon: LayoutDashboard, href: "dashboard" },
@@ -36,7 +37,7 @@ const menuItems = [
 ];
 
 export const DashboardSidebar = memo(() => {
-  const version = "4.10.1";
+  const version = pkg.version;
   const location = useLocation();
   const { reportData } = useReport();
 
@@ -88,6 +89,8 @@ export const DashboardSidebar = memo(() => {
                     >
                       <Link
                         to={item.href}
+                        aria-disabled={isDisabled || undefined}
+                        tabIndex={isDisabled ? -1 : undefined}
                         onClick={(e) => {
                           if (isDisabled) {
                             e.preventDefault();

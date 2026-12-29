@@ -48,7 +48,12 @@ export function TestTabs({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
     >
-      <Tabs defaultValue={defaultTab} onValueChange={handleTabChange} className="w-full">
+      <Tabs
+        key={test.key}
+        defaultValue={defaultTab}
+        onValueChange={handleTabChange}
+        className="w-full"
+      >
         <TabsList className="sticky top-0 z-40 flex w-full justify-start gap-1 bg-background/95 dark:bg-background/95 backdrop-blur-md px-0 py-1.5 h-auto rounded-none overflow-x-auto border-b border-border/40 mb-4">
           {test.steps?.length > 0 && (
             <TabsTrigger
