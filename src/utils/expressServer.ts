@@ -3,7 +3,7 @@ import path from "path";
 import { spawn } from "child_process";
 
 const BLOCKED_STATIC_PATTERN =
-  /(?:^|\/)(?:[^/]+\.sqlite(?:-wal|-shm)?|ortoni-shard-\d+-of-\d+\.json)$/i;
+  /(?:^|\/)(?:[^/]+\.sqlite(?:-wal|-shm|-journal)?|ortoni-shard-\d+-of-\d+\.json)$/i;
 
 export function isBlockedReportAsset(requestPath: string): boolean {
   let decoded = requestPath;
@@ -46,7 +46,8 @@ export function startReportServer(
 
   try {
     const server = app.listen(port, host, () => {
-      const displayHost = host === "127.0.0.1" ? "localhost" : host;
+      const displayHost =
+        host === "127.0.0.1" || host === "0.0.0.0" ? "localhost" : host;
       console.log(
         `Server is running at http://${displayHost}:${port} \nPress Ctrl+C to stop.`
       );

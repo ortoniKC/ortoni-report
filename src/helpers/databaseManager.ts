@@ -273,7 +273,7 @@ export class DatabaseManager {
 
       if (hasMaxAgeDays) {
         const cutoffIso = new Date(
-          Date.now() - Math.floor(maxAgeDays) * 24 * 60 * 60 * 1000
+          Date.now() - maxAgeDays * 24 * 60 * 60 * 1000
         ).toISOString();
         const ageResult = await this.db.run(
           `DELETE FROM test_runs WHERE run_date < ?`,
