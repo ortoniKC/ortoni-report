@@ -4,7 +4,21 @@ A comprehensive and visually appealing HTML report generator tailored for Playwr
 
 ### Live Demo: [Ortoni Report](https://ortoni.letcode.in/)
 
-![Ortoni Report Preview](assets/ortoni-report.gif)
+![Ortoni Report Preview](assets/screenshots/ortoni-report-demo.gif)
+
+## Screenshots
+
+| View | Preview |
+| --- | --- |
+| **Dashboard** | ![Dashboard](assets/screenshots/01-dashboard.png) |
+| **Tests** | ![Tests](assets/screenshots/02-tests.png) |
+| **Glance** | ![Glance](assets/screenshots/03-glance.png) |
+| **Analytics** | ![Analytics](assets/screenshots/04-analytics.png) |
+| **Screenshots** | ![Screenshots](assets/screenshots/05-screenshots.png) |
+| **Test Details** | ![Test Details](assets/screenshots/06-test-details.png) |
+| **Test Details — History** | ![Test Details History](assets/screenshots/07-test-details-history.png) |
+| **Test Failure — Steps** | ![Test Failure with Steps](assets/screenshots/test-failure-with-steps.png) |
+| **Test Failure — Timeline** | ![Test Failure Timeline](assets/screenshots/test-failure-timeline.png) |
 
 ## Key Features
 
