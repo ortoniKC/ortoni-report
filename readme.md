@@ -14,9 +14,6 @@ A comprehensive and visually appealing HTML report generator tailored for Playwr
 | **Tests** | ![Tests](assets/screenshots/02-tests.png) |
 | **Glance** | ![Glance](assets/screenshots/03-glance.png) |
 | **Analytics** | ![Analytics](assets/screenshots/04-analytics.png) |
-| **Screenshots** | ![Screenshots](assets/screenshots/05-screenshots.png) |
-| **Test Details** | ![Test Details](assets/screenshots/06-test-details.png) |
-| **Test Details — History** | ![Test Details History](assets/screenshots/07-test-details-history.png) |
 | **Test Failure — Steps** | ![Test Failure with Steps](assets/screenshots/test-failure-with-steps.png) |
 | **Test Failure — Timeline** | ![Test Failure Timeline](assets/screenshots/test-failure-timeline.png) |
 
@@ -140,11 +137,11 @@ const reportConfig: OrtoniReportConfig = {
   base64Image: false,
   stdIO: false,
   meta: {
-    "Test Cycle": "Feb, 2026",
-    version: "4",
-    description: "My automation suite",
-    release: "0.6",
-    platform: os.type(),
+    "Test Cycle": "Dec, 2026",
+    "version": "4",
+    "description": "My automation suite",
+    "release": "10.2",
+    "platform": os.type(),
   },
 };
 
